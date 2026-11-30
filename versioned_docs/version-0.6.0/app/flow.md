@@ -102,10 +102,9 @@ export USER_ID='tutorial-user'
 
 ```bash
 jq -n \
-  --arg workspace "$WORKSPACE_ID" \
   --arg agent "$AGENT_ID" \
   --arg environment "$ENVIRONMENT_ID" \
-  '{workspaceId:$workspace,agentId:$agent,environmentId:$environment}' \
+  '{agentId:$agent,environmentId:$environment}' \
   > create-session.json
 
 curl --fail-with-body -sS \
@@ -128,7 +127,6 @@ export SESSION_ID=$(jq -er '.id' session.json)
   "appName": "harness_agent",
   "userId": "tutorial-user",
   "state": {
-    "workspaceId": "<WORKSPACE_ID>",
     "agentId": "<AGENT_ID>",
     "agentVersion": 1,
     "environmentId": "<ENVIRONMENT_ID>"
@@ -137,7 +135,7 @@ export SESSION_ID=$(jq -er '.id' session.json)
 }
 ```
 
-**验收：** `id` 非空，`appName` 和 `userId` 与请求一致，`state` 中的三个绑定 ID 与请求完全一致，`agentVersion` 是正整数。请求虽然没有指定版本，服务仍会把创建时实际读取到的版本写入 Session。完整返回结构见[创建会话](../api/app.md#post-createsession)。
+**验收：** `id` 非空，`appName` 和 `userId` 与请求一致，`state` 中的绑定 ID 与请求完全一致，`agentVersion` 是正整数。请求虽然没有指定版本，服务仍会把创建时实际读取到的版本写入 Session。完整返回结构见[创建会话](../api/app.md#post-createsession)。
 
 如果 `session-headers.txt` 含 `X-Session-Id`，保存这个路由头，并在后续请求中原样回传。下面的数组会在有值时自动附带它。
 

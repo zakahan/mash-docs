@@ -64,7 +64,7 @@ data: {"partial":false,"finishReason":"STOP","content":{"role":"model","parts":[
 已有 Ark File ID 时，可在[创建会话](../api/app.md#post-createsession)的顶层传入 `fileIds`。两个创建入口均支持，最多 100 项并按原顺序去重；非空列表要求会话绑定 ADK AIO 沙箱。ID 声明保存为 `state.fileIds`，不能通过后续状态更新替换。
 
 ```json
-{"workspaceId":"ws-example","agentId":"agent_example","environmentId":"env_example","fileIds":["file-report","file-data"]}
+{"agentId":"agent_example","environmentId":"env_example","fileIds":["file-report","file-data"]}
 ```
 
 创建成功表示文件声明已保存。之后通过 `/run_sse` 让模型读取 `/workspace/uploads/file-report/report.pdf`（假设原文件名为 report.pdf）；首次调用沙箱工具时，Runtime 使用本轮模型 API Key 查询 Ark Files，要求文件为 `active`、`purpose=agent` 且有 HTTPS 下载地址，再向沙箱提交异步下载任务。API Key 留在 Runtime，沙箱接收文件 ID、下载地址和大小。

@@ -109,8 +109,6 @@ Harness App 的 REST 与 A2A 接口推荐使用驼峰字段名，部分会话绑
 
 | 推荐字段（驼峰） | 兼容别名（下划线） | 适用范围与说明 |
 | --- | --- | --- |
-| `workspaceId` | `workspace_id` | REST 会话创建、A2A `params.metadata`（可选）。 |
-| `projectName` | `project_name` | REST 会话创建、A2A `params.metadata`（可选）。 |
 | `agentId` | `agent_id` | REST 会话创建、A2A `params.metadata`。 |
 | `agentVersion` | `agent_version` | REST 会话创建、`/run_sse`、A2A `params.metadata`。 |
 | `environmentId` | `environment_id` | REST 会话创建、A2A `params.metadata`。 |
