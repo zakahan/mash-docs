@@ -24,7 +24,7 @@
 
 ## 选择工具
 
-绑定会话读取 Harness 的 `agent_toolset_20260401`。bash、read、edit、write 由 DefaultConfig.Enabled 统一控制（默认 true），grep、glob、web_search、web_fetch 由对应 Configs 项选择。ADK 配有沙箱时，前六种文件或命令工具在沙箱执行，两种网页工具走内置实现。单轮可传逗号分隔的名称或对象数组，例如 `{"tools":[{"tool_name":"grep"},{"tool_name":"read"}]}`。
+绑定会话读取 Agent 的 `agent_toolset_20260401`。`bash`、`read`、`edit`、`write`、`glob`、`grep` 由 `DefaultConfig.Enabled` 统一控制（默认 `true`），且均可由 `Configs` 单项覆盖；`web_search`、`web_fetch` 默认不启用，需通过 `Configs` 显式配置或在单轮 `/run_sse` 的 `harness.tools` 中指定。ADK 配有沙箱时，前六种文件或命令工具在沙箱执行，两种网页工具走内置实现。单轮可传逗号分隔的名称或对象数组，例如 `{"tools":[{"tool_name":"grep"},{"tool_name":"read"}]}`。
 
 ```json
 {"tools":"web_search","system_prompt":"查询公开资料后，附上来源。"}

@@ -23,6 +23,8 @@
 | 持久化 `session.state` | `state.harnessId`、`state.harnessVersion` | `state.agentId`、`state.agentVersion` | 绑定、版本与文件声明统一以驼峰字段名保存。 |
 
 - **控制面错误透传 `request_id`**：调用控制面（`GetAgent`、`GetEnvironment`、`GetMCPService`）失败时，REST 错误响应（403/404/429/502）的 `detail` 与 A2A `-32603`（`error.data`）透传经字符白名单校验的控制面 `code` 与 `request_id`（不透传上游原始错误消息或内部日志头），便于按 `request_id` 排查控制面日志。见[会话管理接口](api/app.md)与[对话调用接口](api/chat.md)。
+- **默认内置工具范围**：`agent_toolset_20260401` 的 `DefaultConfig.Enabled` 默认仅对六个本地/沙箱工具（`bash`、`edit`、`read`、`write`、`glob`、`grep`）生效；`web_search` 与 `web_fetch` 默认关闭，需在 `Configs` 或 `/run_sse` 的 `harness.tools` 中显式启用。见[内置工具、MCP 与 Skills](app/tools.md)。
+- **会话绑定可选 `workspaceId` 与 `projectName`**：REST 会话创建与 A2A `params.metadata` 仅要求提供 `agentId`，`workspaceId` 与 `projectName`（兼容 `project_name`）均为可选字段并按需透传至 `GetAgent` 与 `GetEnvironment`。见[会话管理接口](api/app.md)与[对话调用接口](api/chat.md)。
 
 ## 0.5.1 变更
 

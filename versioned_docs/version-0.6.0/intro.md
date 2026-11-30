@@ -16,7 +16,7 @@ title: 概览
 
 ## Harness 资源与运行时组件
 
-在 AgentKit 控制面，Agent（原 Harness）是一个有标识、有修订版本的配置资源，可描述模型、系统指令、工具与技能。调用方通过 [AgentKit:Agent 管理接口](api/harness.md) 管理这些配置。Harness App 是镜像里的服务名称。调用方可用 `workspaceId`、`agentId`（以及可选的 Cloud `environmentId`）创建绑定会话；Harness App 调用 `GetAgent` 读取控制面配置后，在当前实例保存快照供后续 SSE 消息使用。调用方可通过 `refreshSnapshot` 主动刷新，或通过 `harness.system_prompt` 等字段只覆盖本轮。[完整调用链路](app/flow.md)
+在 AgentKit 控制面，Agent（原 Harness）是一个有标识、有修订版本的配置资源，可描述模型、系统指令、工具与技能。调用方通过 [AgentKit:Agent 管理接口](api/harness.md) 管理这些配置。Harness App 是镜像里的服务名称。调用方可用 `agentId`（以及可选的 `workspaceId`、`projectName` 与 Cloud `environmentId`）创建绑定会话；Harness App 调用 `GetAgent` 读取控制面配置后，在当前实例保存快照供后续 SSE 消息使用。调用方可通过 `refreshSnapshot` 主动刷新，或通过 `harness.system_prompt` 等字段只覆盖本轮。[完整调用链路](app/flow.md)
 
 Managed Agents 在创建 Session 时通过 `agent` 引用 Agent，把选定的配置固定在会话中。
 

@@ -1,6 +1,6 @@
 # Agent 配置与版本管理
 
-在[实战教学](flow.md)中，我们在创建 Session 时提供 `workspaceId`、`agentId` 和 `environmentId`，将一个具体的 Agent 及其执行环境绑定到当前对话。后续消息可以沿用其中的模型、系统指令、Skill、MCP 和沙箱配置，不需要每轮重新提交。
+在[实战教学](flow.md)中，我们在创建 Session 时提供 `agentId`（以及可选的 `workspaceId`、`projectName` 和 `environmentId`），将一个具体的 Agent 及其执行环境绑定到当前对话。后续消息可以沿用其中的模型、系统指令、Skill、MCP 和沙箱配置，不需要每轮重新提交。
 
 但一次对话可能持续数小时甚至数天。在此期间，其他调用方可能通过 `UpdateAgent` 修改 Agent；开发者也可能只想临时调整某一轮，而不影响其他会话。要正确处理这些需求，需要先区分三件事：创建 Session 时绑定的是配置来源，实例快照承载解析后的执行配置，`/run_sse` 中的 `harness` object 只覆盖当前一轮。
 
@@ -8,20 +8,21 @@
 
 ## 创建阶段的 `agentId` 决定配置来源
 
-创建 Session 时提交的三个 ID 组成一组会话绑定，各自承担不同职责。
+创建 Session 时提交的绑定字段各自承担不同职责，其中 `agentId` 为必填，其余均为可选。
 
 | 字段 | 作用 |
 | --- | --- |
-| `workspaceId` | 限定 Agent 和 Environment 所属的 Workspace，也是查询两个资源时使用的范围 |
-| `agentId` | 指向模型、系统指令、Skill 和 MCP 等对话配置的来源 |
+| `agentId` | 指向模型、系统指令、Skill 和 MCP 等对话配置的来源（绑定时必填） |
+| `workspaceId` | 限定 Agent 和 Environment 所属的 Workspace，提供时透传至控制面查询并校验资源归属（可选） |
+| `projectName` | 限定资源所属项目名，提供时透传至 `GetAgent` 和 `GetEnvironment`（可选） |
 | `environmentId` | 指向执行环境，Harness App 从中取得沙箱 `ToolId`（可选；省略时不启用沙箱） |
 
-`agentId` 本身不是 Agent 配置，也不是一份可以直接执行的快照。创建 Session 时，Harness App 使用这组绑定调用 `GetAgent`（及可选的 `GetEnvironment`），确认资源属于同一 Workspace、状态可用，再把控制面结构转换成运行时配置。例如，`Model.Id` 转换为 `model_name`，`System` 转换为 `system_prompt`，Environment 的 `ToolId` 转换为 `sandbox.tool_id`。
+`agentId` 本身不是 Agent 配置，也不是一份可以直接执行的快照。创建 Session 时，Harness App 使用这组绑定调用 `GetAgent`（及可选的 `GetEnvironment`），确认资源状态可用（若提供了 `workspaceId`，同时校验资源归属一致），再把控制面结构转换成运行时配置。例如，`Model.Id` 转换为 `model_name`，`System` 转换为 `system_prompt`，Environment 的 `ToolId` 转换为 `sandbox.tool_id`。
 
 绑定 ID 随 Session state 保存，解析后的结果则缓存在 Harness App 实例中。可以把两者的职责理解为：
 
 ```text
-会话绑定 B = (workspaceId, agentId, environmentId?)
+会话绑定 B = (agentId, workspaceId?, projectName?, environmentId?)
 实例快照 S = resolve(B)
 ```
 
@@ -114,7 +115,7 @@ Session state 保存“配置来自哪里”，实例快照保存“当前执行
 
 版本固定的范围是 Agent 历史配置，不是整个外部执行环境。Environment 仍按 `environmentId` 读取，外部 Skill 包、MCP 服务和工具实现也可能独立变化。因此，恢复旧 Agent 可以还原其中保存的引用和参数，但不承诺外部依赖的内容完全回到同一时刻。
 
-已有旧 Session 可能没有 `state.agentVersion`。这类 Session 有可用缓存时可以继续使用；缓存丢失后，普通消息使用部署默认配置，不会擅自查询 Agent 最新版本。若 Session 保存了完整的绑定 ID（`workspaceId` + `agentId`），可以显式刷新一次，由服务建立新的配置基线和版本记录。
+已有旧 Session 可能没有 `state.agentVersion`。这类 Session 有可用缓存时可以继续使用；缓存丢失后，普通消息使用部署默认配置，不会擅自查询 Agent 最新版本。若 Session 保存了有效的绑定 ID（至少包含 `agentId`），可以显式刷新一次，由服务建立新的配置基线和版本记录。
 
 综上，创建阶段的 `agentId` 决定配置来源，`refreshSnapshot` 让已有 Session 主动采用来源中的新配置，`harness` object 只改变当前一轮；`agentVersion` 则让这份会话配置在实例重启后仍可准确恢复。
 

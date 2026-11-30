@@ -146,7 +146,7 @@ Harness App 0.3.1 使用空间中加载时可见的最新版本；以下版本�
 | --- | --- | --- | --- | --- |
 | Type | string | 是 | — | 固定 `"agent_toolset_20260401"`。 |
 | Configs | array | 否 | 不设置 | 单个工具的覆盖配置，见下表。 |
-| DefaultConfig | object | 否 | 不设置 | 工具集内全部工具的默认配置，可为 null。 |
+| DefaultConfig | object | 否 | 不设置 | 工具集的默认配置，可为 null。在 Harness App 中仅对 `bash`、`edit`、`read`、`write`、`glob`、`grep` 六个本地/沙箱工具生效；`web_search` 与 `web_fetch` 默认关闭，需在 `Configs` 或 `/run_sse` `harness.tools` 中显式启用。 |
 
 `Configs` 元素：
 
@@ -180,7 +180,7 @@ Harness App 0.3.1 使用空间中加载时可见的最新版本；以下版本�
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| Enabled | boolean | 否 | `true` | 工具集内工具是否默认启用。 |
+| Enabled | boolean | 否 | `true` | 工具集内工具是否默认启用。在 Harness App 中仅作用于六个本地/沙箱工具，`web_search` 与 `web_fetch` 不随此开关默认启用。 |
 | PermissionPolicy | object | 否 | 见 [PermissionPolicy](#harness-permission-policy) | 工具集内工具的执行权限策略，可为 null。 |
 
 `mcp_toolset`：
