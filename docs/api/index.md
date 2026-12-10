@@ -11,6 +11,7 @@ toc_max_heading_level: 2
 | [AgentKit 控制面：Env](environment.md) | 管理环境、构建镜像、操作 Devbox 实例 | 签名 Action 请求，响应包含 `Result` 和 `ResponseMetadata`。 |
 | [会话管理接口](app.md) | 创建、查询、更新和删除 Harness App 会话 | Runtime HTTP JSON。 |
 | [对话调用接口](chat.md) | 运行 Agent、消费 SSE、A2A 消息调用 | Runtime HTTP JSON 与 SSE。 |
+| [对话终止接口](abort.md) | 终止执行、查询消息队列状态、调整指令与追加消息（开发中） | Runtime HTTP JSON；续跑结果沿原 SSE 返回。 |
 | [文件操作接口](files.md) | 上传、列出和下载会话沙箱文件 | Runtime HTTP multipart、JSON 与二进制流。 |
 | [Managed Agents API](session.md) | 创建 Session、写入输入、订阅或回看事件 | Session Endpoint REST / SSE；直接返回资源对象、列表或事件。 |
 
