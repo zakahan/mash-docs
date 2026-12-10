@@ -3,7 +3,7 @@ toc_max_heading_level: 2
 ---
 # 会话管理接口
 
-Harness App **0.6.0** 会话管理接口（路径相对于已授权的 Runtime 地址，示例使用 `appName=harness_agent`、`userId=reader-1`、`sessionId=report-1`）。字段命名与下划线别名规则见[API 调用约定](conventions.md#harness-field-naming)，对话与文件操作见[对话调用接口](chat.md)和[文件操作接口](files.md)。
+Harness App **v0.7 latest** 会话管理接口（路径相对于已授权的 Runtime 地址，示例使用 `appName=harness_agent`、`userId=reader-1`、`sessionId=report-1`）。字段命名与下划线别名规则见[API 调用约定](conventions.md#harness-field-naming)，对话与文件操作见[对话调用接口](chat.md)和[文件操作接口](files.md)。
 
 <details>
 <summary>公共说明：会话绑定、认证与控制面错误码</summary>

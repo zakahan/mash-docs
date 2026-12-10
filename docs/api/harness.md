@@ -3,7 +3,7 @@ toc_max_heading_level: 2
 ---
 # AgentKit:Agent 管理接口
 
-本页描述 **0.6.0** 与 Runtime 配套的控制面 Agent（Harness）管理接口契约。
+本页描述 **v0.7 latest** 与 Runtime 配套的控制面 Agent（Harness）管理接口契约。
 
 ## 在 Runtime 使用流程中选择接口
 

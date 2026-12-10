@@ -4,7 +4,7 @@ title: 概览
 ---
 # VeADK Agent Loop
 
-本手册对应 Harness Runtime **0.6.0**。具体接口变化见[版本说明](versions.md)。
+本手册的 latest 入口跟踪 Harness Runtime **v0.7 系列的当前实现**。已发布版本的接口契约可通过版本选择器查看，具体接口变化与实现范围见[版本说明](versions.md)。
 
 这个镜像为 AgentKit Runtime 提供三种组件。应用开发者根据调用方式选择入口；扩展运行时的开发者可以从各篇的执行过程进入实现。
 
