@@ -5,6 +5,8 @@ toc_max_heading_level: 2
 
 本页描述 **0.6.0** 的 Harness App 对话执行、SSE 与 A2A 接口契约。请求路径相对于已授权的 Runtime 地址。使用 `/run`、`/run_sse` 或 `/invoke` 时，先通过[会话管理接口](app.md#post-createsession)创建会话并保存返回的 `id`。A2A 消息调用按本页对应接口构造请求。认证方式与请求头取决于 Runtime 部署，具体字段见各接口。沙箱文件的上传、列出与下载见[文件操作接口](files.md)。请求字段命名与下划线兼容规则见[API 调用约定](conventions.md#harness-field-naming)，从 0.5 升级的字段迁移见[版本说明](../versions.md#060-changes)。
 
+开发中的终止执行、消息队列状态查询和追加消息接口见[对话终止接口](abort.md)。
+
 ## POST /run {#post-runagent}
 
 运行对话 · `RunAgent`

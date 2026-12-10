@@ -103,7 +103,7 @@ function placeExamples(nodes) {
 
 module.exports = function apiFields() {
   return (tree, file) => {
-    if (!/\/api\/(app|chat|files|session|harness|environment|conventions)\.md$/.test(file.path)) return;
+    if (!/\/api\/(app|chat|abort|files|session|harness|environment|conventions)\.md$/.test(file.path)) return;
     tree.children = placeExamples(tree.children.map(node => node.tagName === 'table' ? presentTable(node) : node));
   };
 };

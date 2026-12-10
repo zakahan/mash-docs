@@ -15,6 +15,12 @@
     "post-a2asend": "A2A 消息调用",
     "post-a2astream": "A2A 流式消息"
   },
+  "abort": {
+    "post-abort": "终止对话执行",
+    "post-runcontrol": "查询消息队列状态",
+    "post-steer": "中途调整对话指令",
+    "post-followup": "排队追加对话消息"
+  },
   "files": {
     "post-uploadsessionfile": "上传文件",
     "get-listsessionfiles": "列出文件",

@@ -27,6 +27,7 @@ module.exports = {manual: [
   {type:'category', label:'API 参考', items:['api/index','api/conventions',{type:'category', label:'Harness App 调用接口', items:[
     restSection('app','会话管理接口'),
     restSection('chat','对话调用接口'),
+    restSection('abort','对话终止接口'),
     restSection('files','文件操作接口'),
   ]},
     {type:'category', label:'AgentKit 控制面 接口', items:[
