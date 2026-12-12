@@ -17,6 +17,8 @@ module.exports = {manual: [
       {type:'doc', id:'app/sandbox', label:'在沙箱中执行任务'},
       {type:'doc', id:'app/skills', label:'使用 Skill 完成任务'},
       {type:'doc', id:'app/mcp', label:'调用 MCP 工具'},
+      {type:'doc', id:'app/run-control', label:'对话中断、改向与排队'},
+      {type:'doc', id:'app/gateway-tip', label:'沙箱无 AK 加载 Skill'},
     ]},
     "app/advanced",
     "app/permissions",

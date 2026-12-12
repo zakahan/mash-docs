@@ -119,5 +119,5 @@ Harness App 的 REST 与 A2A 接口推荐使用驼峰字段名，部分会话绑
 - **别名冲突**：同一请求中同时提供驼峰与下划线名称且值或类型不一致时，REST 返回 422，A2A 返回 `-32602`。
 - **状态持久化**：会话绑定、版本和文件声明均以驼峰名称保存在 `session.state` 中。
 - **单轮覆盖对象**：`/run` 与 `/run_sse` 请求体中 `harness` 对象内的单轮覆盖字段使用下划线名称（如 `model_name`、`system_prompt`、`mcp_service_ids`）。
-- **v0.7 运行控制接口**：`POST /abort`、`POST /queue_status`、`POST /steer` 和 `POST /followup` 的顶层请求字段只接受驼峰名称（如 `appName`、`userId`、`sessionId`、`requestId`、`newMessage`、`queuedRequestId`），下划线名称及额外字段返回 422。响应使用 `requestId`、`activeRun`、`lastRun`、`cleanupState`、`requestResult` 和 `pendingInputs`；运行摘要使用 `llmCalls` 和 `toolStopState`。错误码（如 `request_id_conflict`、`queued_request_id_requires_steer`）仍使用原值，不按字段名改写。`newMessage` 内部沿用 ADK Content 结构，原 `/run_sse` 请求与 SSE 事件格式保持原协议。完整参数见[对话终止接口](abort.md)。
+- **v0.8 运行控制接口**：`POST /abort`、`POST /queue_status`、`POST /steer` 和 `POST /followup` 的顶层请求字段只接受驼峰名称（如 `appName`、`userId`、`sessionId`、`requestId`、`newMessage`、`queuedRequestId`），下划线名称及额外字段返回 422。响应使用 `requestId`、`activeRun`、`lastRun`、`cleanupState`、`requestResult` 和 `pendingInputs`；运行摘要使用 `llmCalls` 和 `toolStopState`。错误码（如 `request_id_conflict`、`queued_request_id_requires_steer`）仍使用原值，不按字段名改写。`newMessage` 内部沿用 ADK Content 结构，原 `/run_sse` 请求与 SSE 事件格式保持原协议。完整参数见[对话终止接口](abort.md)。
 - **版本迁移**：0.5 到 0.6 的破坏性字段变更对照见[版本说明](../versions.md#060-changes)。

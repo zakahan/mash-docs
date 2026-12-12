@@ -63,8 +63,8 @@ curl --fail-with-body -sS -N \
 |---|---|---|
 | `AGENTKIT_TOOL_SERVICE_CODE` | `agentkit` | Tool AgentKit 控制面的签名服务名。 |
 | `AGENTKIT_TOOL_HOST` | 按客户端和地域推导 | Tool AgentKit 控制面主机名。跨环境时显式指定。 |
-| `REGION` | 未设置 | MCP 查询在未指定工具地域时读取的回退地域。 |
-| `AGENTKIT_TOOL_REGION` | 依客户端与云环境 | 工具所在地域；MCP 工具集查询可回退到 REGION，再取 cn-beijing。 |
+| `REGION` | 未设置 | 未设置 `AGENTKIT_TOOL_REGION` 时，`GetAgent`、`GetEnvironment`、`GetMCPService`、`ListSkillsBySpaceId` 及 MCP 工具集查询均回退读取该地域（适用于火山引擎与 BytePlus）。 |
+| `AGENTKIT_TOOL_REGION` | 依客户端与云环境 | 工具与 AgentKit 控制面所在地域；未设置或留空时回退到 `REGION`，再按 `CLOUD_PROVIDER` 取默认地域（火山引擎为 `cn-beijing`，BytePlus 为 `ap-southeast-1`）。 |
 
 ### 默认入口
 
@@ -202,6 +202,9 @@ ADK 选择沙箱 Tool 后提供 `Execute`、`ReadFile`、`EditFile` 和 `WriteFi
 | `VEADK_AIO_SESSION_TTL_SECONDS` | 28800 秒 | 请求级 `harness.sandbox.ttl` 可覆盖，允许 60–86400 秒。 |
 | `MA_ARK_FILES_BASE_URL` | `https://ark.cn-beijing.volces.com/api/v3` | 会话 `fileIds` 的 Ark Files 元数据服务地址；须为官方 Ark HTTPS 域名且路径为 `/api/v3`。查询使用本轮模型 API Key；下载流程见[会话输入文件](sandbox.md#session-input-files)。 |
 | `SANDBOX_API_KEY` | 空 | 可选，沙箱数据面需要时提供。 |
+| `VEADK_AIO_ENDPOINT_MODE` | `auto` | 选择访问沙箱数据面的端点策略：`auto` 优先使用 `InternalEndpoint`，无内网端点时回退公网 `Endpoint`；设为 `public` 时强制使用公网 `Endpoint`。 |
+| `VE_SKILLS_AUTH_MODE` | `auto` | 沙箱加载 Skill 的鉴权方式：`auto` 在绑定 `agentId` 且沙箱工具为独享网关（`Exclusive`）时使用 TIP 令牌，不可用时回退 STS；`tip` 强制使用 TIP 令牌；`sts` 强制使用临时 STS 凭证。 |
+| `SANDBOX_CREDENTIAL_PROXY_READY_TIMEOUT_SECONDS` | `60` | Agent 配置 `TargetIds` 时，等待沙箱内凭证代理（`trust-layer-agent`）就绪的超时秒数；必须为正数，非法值回退默认值 60 秒。 |
 | `VEADK_AIO_STORE_URL` | 本地 SQLite | 默认 SQLite 文件位于 `~/.veadk/aio/lifecycle.db`。跨副本共享沙箱AgentKit 控制面限流状态时，填写共同的 `postgresql+psycopg2://...` 地址。 |
 
 AIO 限流库与前述 ADK 会话数据库各自配置。沙箱绑定保存在服务进程内；共享 ADK 会话库可恢复对话历史，跨副本复用原沙箱还涉及会话粘性路由。同一对话变更沙箱 Tool 或 Skill Space 时需要新建会话。

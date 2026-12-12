@@ -1,0 +1,224 @@
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import {ScenarioDeck, Workbench, SpecList} from '@site/src/components/TutorialDeck';
+
+# 使用 Skill 完成任务
+
+本篇是[实战教学](flow.md)的 Skill 分支。继续沿用已有 Runtime、Agent 与绑定会话，把具有明确输出结构约束的 Skill 挂载进来，并通过一轮需要遵循该技能规范的任务完成端到端验收。
+
+点击下方三张卡片切换不同来源 Skill 的登记或单轮注入方式：
+
+<ScenarioDeck
+  items={[
+    {
+      id: 'public-zip',
+      title: '登记公开 Skill 包',
+      badge: 'external_skill_package',
+      summary: '将 HTTPS 公开 Zip 包登记到控制面 Agent，由 Runtime 进程本地下载并注入提示词与工具集。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '包结构与登记要求',
+                  meta: 'HTTPS Zip · 含合法 SKILL.md',
+                  body: '准备可通过 HTTPS 下载的公开 Skill zip 包（URL 路径不强制以 .zip 结尾，Runtime 按响应字节校验归档与 frontmatter name）。调用 UpdateAgent 时提交希望保留的完整 Skills 数组。',
+                },
+                {
+                  step: '02',
+                  title: '执行位置边界',
+                  meta: '仅留在 Runtime 进程本地',
+                  body: '公开 Skill 包在本轮装配 Agent 时下载至 Runtime 本地临时目录，不会自动同步到远端 AIO 沙箱的文件系统中；若技能内含需要在沙箱内执行的脚本，请改用 AgentKit 空间 Skill。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="req" label="UpdateAgent 请求" default>
+                <CodeBlock language="json">{`{
+  "AgentID": "<AGENT_ID>",
+  "AgentVersion": 1,
+  "Skills": [
+    {
+      "Type": "external_skill_package",
+      "Source": "public_url",
+      "Url": "https://skills.example.com/report-format.zip"
+    }
+  ]
+}`}</CodeBlock>
+              </TabItem>
+              <TabItem value="res" label="更新响应验收">
+                <CodeBlock language="json">{`// 新 AgentVersion 递增，且回显完整 Skills 列表
+{
+  "Result": {
+    "AgentID": "<AGENT_ID>",
+    "AgentVersion": 2,
+    "Skills": [
+      {
+        "Type": "external_skill_package",
+        "Source": "public_url",
+        "Url": "https://skills.example.com/report-format.zip"
+      }
+    ]
+  }
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+    {
+      id: 'space-skill',
+      title: '登记 AgentKit 空间 Skill',
+      badge: 'Type: custom',
+      summary: '引用已发布到 Skill Space 的自定义技能（ss-space/s-id），首次调用沙箱工具时异步落盘至沙箱 /skills。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '空间与技能 ID 格式',
+                  meta: '加载时可见的最新版本',
+                  body: '控制面登记使用完整标识 ss-<space>/<skill>（或 ss-<space>.<skill>）。Runtime 按空间分组调用 ListSkillsBySpaceId 并取加载时可见的最新版本，不会锁定到历史 Version 字符串。',
+                },
+                {
+                  step: '02',
+                  title: '沙箱异步加载与鉴权',
+                  meta: '/skills/<name>/SKILL.md',
+                  body: '准备模型请求时先注入技能目录说明；首次触发物理沙箱工具时，通过 /usr/local/bin/ve-load-skills 后台下载到沙箱 /skills（独享网关绑定会话默认走无 AK 的 TIP 令牌）。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="agent" label="控制面 Skills 配置" default>
+                <CodeBlock language="json">{`{
+  "Skills": [
+    {
+      "Type": "custom",
+      "SkillId": "ss-example/s-report",
+      "Version": "v1"
+    }
+  ]
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+    {
+      id: 'per-turn',
+      title: '单轮注入沙箱 Skill Space',
+      badge: 'harness.skills',
+      tone: 'neutral',
+      summary: '不修改控制面 Agent，直接在单次 /run_sse 请求的 harness.skills 中指定空间或技能引用。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '引用语法与作用范围',
+                  meta: '仅对本轮生效',
+                  body: 'AIO 沙箱模式支持整空间 ss-<space> 或单个技能 ss-<space>:s-<skill>，多项以逗号分隔。仅覆盖本轮快照副本，不会写回控制面 Agent。',
+                },
+                {
+                  step: '02',
+                  title: '触发下载的前提',
+                  meta: '随首个沙箱工具启动',
+                  body: '即便 Agent 原本未配置任何 Skill，本轮传入 harness.skills 后只要模型实际调用了沙箱工具（如 ReadFile 或 Execute），就会在当前沙箱触发一次技能同步。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="override" label="/run_sse 单轮字段" default>
+                <CodeBlock language="json">{`{
+  "harness": {
+    "skills": "ss-example:s-report"
+  }
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+  ]}
+/>
+
+## 两类 Skill 的加载位置与执行边界
+
+理解“公开 Skill 包”和“沙箱 Skill Space”最关键的是区分**文件最终落在哪个容器里**：
+
+<figure className="guide-figure">
+
+![两类 Skill 的加载位置对比：external_skill_package 解压在 Runtime 进程本地，custom 与 harness.skills 异步下载到远端沙箱 /skills](/img/next/skill-delivery-paths.svg)
+
+  <figcaption>公开包由 Runtime 进程内解析挂载；空间自定义 Skill 由远端沙箱拉取到 /skills 目录供沙箱工具直接读取与执行脚本</figcaption>
+</figure>
+
+## 刷新快照并验收技能约束 {#在对话中使用技能}
+
+将新 Skill 写入控制面 Agent 后，已有绑定会话不会自动感知变更。在下一次 `/run_sse` 请求中携带 `refreshSnapshot: true` 主动更新会话快照，并布置一个只有读取该 Skill 才能稳定满足结构要求的任务：
+
+<Workbench
+  left={
+    <SpecList
+      items={[
+        {
+          step: '01',
+          title: '先刷新，再推理',
+          meta: 'refreshSnapshot: true',
+          body: 'Runtime 先重新调用 GetAgent 拉取包含新 Skills 的配置并更新会话固定版本，随后用新配置执行本轮消息；后续轮次无需再带 refreshSnapshot。',
+        },
+        {
+          step: '02',
+          title: '以可区分约束作为验收依据',
+          meta: '不要仅凭模型口头自称',
+          body: '例如示例技能规定报告必须按“结论、依据、待确认事项”三节输出。验收时先确认 SSE 流中无加载报错，再核对最终文本是否严格包含这三个章节及正确计算值（20%）；若技能要求跑脚本，还应核对对应的 Execute / ReadFile 事件。',
+        },
+      ]}
+    />
+  }
+  right={
+    <Tabs>
+      <TabItem value="run" label="刷新并调用 (/run_sse)" default>
+        <CodeBlock language="bash">{`jq '.refreshSnapshot = true | .newMessage.parts = [{text:"请使用报告格式技能，总结本周120笔、上周100笔订单的变化，按技能指定的结构输出。"}]' \\
+  message.json > skill-message.json
+curl --fail-with-body -sS -N \\
+  -H "Authorization: Bearer $RUNTIME_TOKEN" "\${ROUTE_HEADERS[@]}" \\
+  -H 'Content-Type: application/json' \\
+  --data-binary @skill-message.json "$RUNTIME_URL/run_sse"`}</CodeBlock>
+      </TabItem>
+      <TabItem value="sse" label="关键 SSE 结果">
+        <CodeBlock language="text">{`data: {"partial":false,"finishReason":"STOP","content":{"role":"model","parts":[{"text":"结论\\n本周订单较上周增长 20%。\\n\\n依据\\n本周 120 笔，上周 100 笔，增长率为 (120-100)/100。\\n\\n待确认事项\\n当前数据未区分订单状态。"}]}}`}</CodeBlock>
+      </TabItem>
+    </Tabs>
+  }
+/>
+
+## 多来源覆盖与优先级规则 {#使用沙箱-skill-space}
+
+当请求体、会话创建参数与 Agent 快照同时存在技能相关字段时，Runtime 按以下顺序确定本轮生效的外部技能包资源（`resources`），而沙箱空间技能则通过 `harness.skills` 或快照中的 `custom` Skill 解析：
+
+| 来源（由高到低） | 选择规则与有效期 |
+| --- | --- |
+| 本轮顶层 `resources` | 优先于 `harness.resources`，显式传入空数组 `[]` 也会清空本轮外部包，仅作用于当前一轮 |
+| 本轮 `harness.resources` | 显式提供时整体替换本轮外部技能包列表 |
+| 创建会话时的 `skills` | 非空列表随 `session.state` 持久化保存，持续优先于 Agent 快照中的技能 |
+| 创建会话时的兼容字段 `resources` | 创建阶段 `skills` 为空时采用其中的非空列表 |
+| Agent 快照的 `Skills` | 创建阶段无非空覆盖且本轮未显式覆盖时使用；`refreshSnapshot: true` 会重新读取 |
+
+若希望会话始终跟随控制面 Agent 的 `Skills` 演进，创建会话时应省略顶层 `skills` 与 `resources` 兼容字段。独享网关下沙箱加载 Skill Space 的无 AK（TIP）鉴权机制与日志排查见[沙箱无 AK 加载 Skill](gateway-tip.mdx)，控制面字段定义见 [Agent 管理接口](../api/harness.md#harness-element-details)。

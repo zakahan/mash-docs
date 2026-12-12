@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 400">
+  <title>Skill 的两条投递与执行路径对比：外部公开 Skill 包 vs AgentKit 沙箱 Skill Space</title>
+  <defs>
+    <marker id="sk-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#087f86"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="400" rx="10" fill="#f7fafb"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" fill="#162b3a" font-size="13">
+    <text x="520" y="36" text-anchor="middle" font-size="18" font-weight="700">两类 Skill 的加载位置与执行边界</text>
+
+    <!-- Lane 1: external_skill_package -->
+    <rect x="28" y="64" width="984" height="142" rx="8" fill="#ffffff" stroke="#d9e2e8"/>
+    <rect x="46" y="82" width="176" height="26" rx="4" fill="#edf1f4"/>
+    <text x="134" y="99" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">external_skill_package</text>
+    <text x="46" y="132" font-size="12" fill="#586772">HTTPS 公开 Zip 包</text>
+    <text x="46" y="152" font-size="12" fill="#586772">（Agent.Skills 或 resources）</text>
+
+    <rect x="248" y="88" width="214" height="74" rx="6" fill="#deedf2" stroke="#8db4bd"/>
+    <text x="355" y="118" text-anchor="middle" font-weight="700">Runtime 进程内下载解压</text>
+    <text x="355" y="140" text-anchor="middle" font-size="12" fill="#354350">校验 zip 与 SKILL.md</text>
+
+    <path d="M462 125H520" stroke="#087f86" stroke-width="2" marker-end="url(#sk-arrow)"/>
+
+    <rect x="528" y="88" width="214" height="74" rx="6" fill="#e7f3f3" stroke="#087f86"/>
+    <text x="635" y="118" text-anchor="middle" font-weight="700" fill="#066c72">挂载 ADK SkillToolset</text>
+    <text x="635" y="140" text-anchor="middle" font-size="12" fill="#354350">注入提示词与技能读取工具</text>
+
+    <path d="M742 125H796" stroke="#087f86" stroke-width="2" marker-end="url(#sk-arrow)"/>
+
+    <rect x="804" y="88" width="188" height="74" rx="6" fill="#f4f7f9" stroke="#cbd5e1"/>
+    <text x="898" y="118" text-anchor="middle" font-weight="600">留在 Runtime 本地</text>
+    <text x="898" y="140" text-anchor="middle" font-size="12" fill="#586772">不会同步到远端沙箱</text>
+
+    <!-- Lane 2: AgentKit Custom Skill / Skill Space -->
+    <rect x="28" y="226" width="984" height="146" rx="8" fill="#ffffff" stroke="#087f86" stroke-width="1.2"/>
+    <rect x="46" y="244" width="176" height="26" rx="4" fill="#e7f3f3"/>
+    <text x="134" y="261" text-anchor="middle" font-size="12" font-weight="700" fill="#087f86">custom / harness.skills</text>
+    <text x="46" y="294" font-size="12" fill="#586772">ss-space 或 ss-space:s-id</text>
+    <text x="46" y="314" font-size="12" fill="#586772">（AIO 沙箱模式）</text>
+
+    <rect x="248" y="250" width="214" height="76" rx="6" fill="#deedf2" stroke="#8db4bd"/>
+    <text x="355" y="280" text-anchor="middle" font-weight="700">ListSkillsBySpaceId</text>
+    <text x="355" y="302" text-anchor="middle" font-size="12" fill="#354350">向模型声明 /skills/&lt;name&gt; 目录</text>
+
+    <path d="M462 288H520" stroke="#087f86" stroke-width="2" marker-end="url(#sk-arrow)"/>
+
+    <rect x="528" y="250" width="214" height="76" rx="6" fill="#e7f3f3" stroke="#087f86"/>
+    <text x="635" y="280" text-anchor="middle" font-weight="700" fill="#066c72">首次沙箱工具触发加载器</text>
+    <text x="635" y="302" text-anchor="middle" font-size="12" fill="#354350">ve-load-skills（TIP 或 STS）</text>
+
+    <path d="M742 288H796" stroke="#087f86" stroke-width="2" marker-end="url(#sk-arrow)"/>
+
+    <rect x="804" y="250" width="188" height="76" rx="6" fill="#f0fdf9" stroke="#087f86"/>
+    <text x="898" y="280" text-anchor="middle" font-weight="700" fill="#066c72">落盘至沙箱 /skills</text>
+    <text x="898" y="302" text-anchor="middle" font-size="12" fill="#354350">ReadFile 与 Execute 直接可用</text>
+  </g>
+</svg>

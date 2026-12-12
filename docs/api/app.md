@@ -3,15 +3,15 @@ toc_max_heading_level: 2
 ---
 # 会话管理接口
 
-Harness App **v0.7 latest** 会话管理接口（路径相对于已授权的 Runtime 地址，示例使用 `appName=harness_agent`、`userId=reader-1`、`sessionId=report-1`）。字段命名与下划线别名规则见[API 调用约定](conventions.md#harness-field-naming)，对话与文件操作见[对话调用接口](chat.md)和[文件操作接口](files.md)。
+Harness App **v0.8 latest** 会话管理接口（路径相对于已授权的 Runtime 地址，示例使用 `appName=harness_agent`、`userId=reader-1`、`sessionId=report-1`）。字段命名与下划线别名规则见[API 调用约定](conventions.md#harness-field-naming)，对话与文件操作见[对话调用接口](chat.md)和[文件操作接口](files.md)。
 
 <details>
 <summary>公共说明：会话绑定、认证与控制面错误码</summary>
 
 - **绑定参数**：创建会话时以顶层 `agentId` 绑定控制面 Agent，可选传入 `environmentId`、`agentVersion`。
-- **控制面查询**：Runtime 认证入站请求后，以部署服务身份调用 `agentkit:GetAgent`（传入 `AgentID` 及可选 `AgentVersion`）；提供 `environmentId` 时调用 `agentkit:GetEnvironment`（传入 `EnvironmentId`）；配置含 MCP 服务引用时调用 `GetMCPService`（传入 `MCPServiceId`，详见[MCP 服务解析](../app/mcp.md)）。
+- **控制面查询**：Runtime 认证入站请求后，以部署服务身份调用 `agentkit:GetAgent`（传入 `AgentID` 及可选 `AgentVersion`）；提供 `environmentId` 时调用 `agentkit:GetEnvironment`（传入 `EnvironmentId`）；配置含 MCP 服务引用时调用 `GetMCPService`（传入 `MCPServiceId`，详见[MCP 服务解析](../app/mcp.mdx)）。
 - **状态与快照**：目标 Agent（及可选 Cloud Environment）须为 `Active`；成功后将绑定 ID 与实际 `AgentVersion` 写入 `session.state`，解析结果缓存在当前实例内存（模型与 MCP 凭据不落盘）。未传 `environmentId` 时跳过 `GetEnvironment`。启用或强制共享身份的部署创建绑定会话返回 422。
-- **路由与 Skill 约定**：`X-Session-Id` 为可选路由亲和头，收到后原样回传；自定义 Skill 按空间和 Skill ID 加载最新可用版本（[Skill 加载与缓存](../app/skills.md)）。
+- **路由与 Skill 约定**：`X-Session-Id` 为可选路由亲和头，收到后原样回传；自定义 Skill 按空间和 Skill ID 加载最新可用版本（[Skill 加载与缓存](../app/skills.mdx)）。
 
 | HTTP 状态 | 触发条件 |
 |---|---|

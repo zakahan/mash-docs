@@ -1,0 +1,194 @@
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import {ScenarioDeck, Workbench, SpecList} from '@site/src/components/TutorialDeck';
+
+# 沙箱无 AK 加载 Skill（TIP 模式）
+
+在早期的沙箱 Skill Space 加载流程中，Runtime 首次触发物理沙箱工具时会把自身的临时云凭证（STS `AccessKey` / `SecretKey` / `SessionToken`）通过单次命令环境变量传给沙箱内的 `/usr/local/bin/ve-load-skills`。自 `v0.8` 起，在**会话绑定了 `agentId`** 且**沙箱部署于独享网关（`GatewayMode=Exclusive`）**的场景下，Runtime 支持改用**工作负载访问令牌（TIP Token）**拉取 Skill，使沙箱容器全程无需接触任何云账号 AK/SK。
+
+点击下方两张卡片对比两种鉴权路径的传入变量、触发条件与 Runtime 日志特征：
+
+<ScenarioDeck
+  items={[
+    {
+      id: 'tip',
+      title: '独享网关路径：无 AK TIP',
+      badge: 'effective_auth=tip',
+      summary: 'Runtime 按 AgentId 换取短期工作负载令牌，仅向沙箱传入 TIP Token 与沙箱标识，零 AK/SK 入沙箱。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  code: 'VE_SKILLS_TIP_TOKEN',
+                  meta: '传入沙箱 · 默认有效期 1200s',
+                  body: '由 Runtime 调用控制面 agentkit:GetWorkloadAccessToken(AgentId, ProjectName) 换取的短期工作负载令牌，权限严格收敛于当前绑定的 AgentId。',
+                },
+                {
+                  code: 'VE_SKILLS_SANDBOX_ID',
+                  meta: '传入沙箱 · {tool_id}:{session_id}',
+                  body: '标识当前物理沙箱实例上下文，与 VE_SKILLS_REFS 一并交给 /usr/local/bin/ve-load-skills；云账号 IAM 临时 AK/SK 始终留在 Runtime 进程内。',
+                },
+                {
+                  title: '触发条件',
+                  meta: 'auto 或 tip 模式',
+                  body: '会话必须已绑定 agentId；在默认 VE_SKILLS_AUTH_MODE=auto 下还要求 GetTool 返回 GatewayMode=Exclusive。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="log" label="Runtime 验收日志" default>
+                <CodeBlock language="text">{`# 在 Runtime 容器日志（非沙箱日志）中检索：
+INFO | event=sandbox_skill_load_start sandbox_session_id=s-example
+       tool_id=t-example agent_id=a-example
+       refs=ss-example:s-report attempt=1
+       auth_mode=auto gateway_mode=exclusive selected_auth=tip
+
+INFO | event=ve_load_skills_exec refs=ss-example:s-report
+       effective_auth=tip agent_id=a-example
+       sandbox_id=t-example:s-example
+
+INFO | event=sandbox_skill_load_accepted sandbox_session_id=s-example
+       tool_id=t-example agent_id=a-example
+       refs=ss-example:s-report attempt=1 selected_auth=tip`}</CodeBlock>
+              </TabItem>
+              <TabItem value="strict" label="强制零 AK 配置">
+                <CodeBlock language="ini">{`# 在 Runtime 环境变量中显式锁定 TIP，禁止任何 STS 回退：
+VE_SKILLS_AUTH_MODE=tip`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+    {
+      id: 'sts',
+      title: '传统与回退路径：临时 STS',
+      badge: 'effective_auth=sts',
+      tone: 'neutral',
+      summary: '在共享网关、未绑定 agentId 的调试会话，或 auto 模式下 TIP 不可用时，使用临时 STS 凭证加载。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  code: 'VE_SKILLS_ACCESS_KEY_SECRET / SECRET_KEY / SESSION_TOKEN',
+                  meta: '传入沙箱 · Runtime 角色级临时凭证',
+                  body: '读取 Runtime 自身的环境变量或平台 IAM 临时凭证，在调用 /usr/local/bin/ve-load-skills 时传入加载进程环境。',
+                },
+                {
+                  title: '何时走此路径',
+                  meta: '共享网关 · 未绑定会话 · auto 兜底',
+                  body: '当会话未绑定 agentId、沙箱工具非独享网关、显式设置 VE_SKILLS_AUTH_MODE=sts，或在 auto 模式下查询 GatewayMode / 换取 TIP 失败时自动回退至此路径。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="log" label="回退时的 Runtime 日志" default>
+                <CodeBlock language="text">{`# 示例 1：未绑定 agentId 的调试会话直接走 sts
+INFO | event=sandbox_skill_load_start sandbox_session_id=s-debug
+       tool_id=t-example agent_id= refs=ss-example:s-report
+       attempt=1 auth_mode=auto gateway_mode= selected_auth=sts
+
+# 示例 2：auto 模式下换取 TIP 失败，告警后回退 sts
+WARNING | TIP token unavailable for agent_id=a-example; falling back to STS for sandbox skill loading
+INFO    | event=ve_load_skills_exec refs=ss-example:s-report
+          effective_auth=sts agent_id=a-example sandbox_id=`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+  ]}
+/>
+
+<div className="guide-callout">
+
+**安全边界提示（请谨慎评估回退策略）**：默认配置 `VE_SKILLS_AUTH_MODE=auto` 的设计目标是**优先保障业务可用性**。当 `agentId` 未绑定、沙箱非独享网关、`GetTool` 查询失败或 `GetWorkloadAccessToken` 暂时不可用时，`auto` 模式**会自动回退为临时 STS 凭证**（此时沙箱加载进程仍会接触临时 AK/SK）。如果你的合规要求“沙箱在任何情况下绝不接触临时 AK/SK”，必须在 Runtime 环境变量中显式设置 `VE_SKILLS_AUTH_MODE=tip` 以关闭回退。
+
+</div>
+
+## 信任边界与鉴权路由机制
+
+<figure className="guide-figure">
+
+![沙箱加载 Skill 的两种凭证边界对比：左侧 STS 路径向沙箱传入临时 AK/SK，右侧独享网关 TIP 路径将 AK/SK 留在 Runtime，仅向沙箱传入 VE_SKILLS_TIP_TOKEN](/img/next/sandbox-skill-sts-vs-tip.svg)
+
+  <figcaption>两种加载路径的信任边界对比：TIP 模式下云账号 IAM 凭证始终停留在 Runtime 进程内</figcaption>
+</figure>
+
+Runtime 不会在创建会话时立即连接沙箱，而是在**模型首次实际发起沙箱工具调用**（如 `ReadFile`、`Execute`、`WriteFile`）时按 `VE_SKILLS_AUTH_MODE` 执行一次判定：
+
+<figure className="guide-figure">
+
+![VE_SKILLS_AUTH_MODE 在 tip、auto、sts 三种取值下的判定条件与回退路径](/img/next/sandbox-skill-auth-decision.svg)
+
+  <figcaption>首次沙箱工具边界上的鉴权选路逻辑（auto 兼顾平滑回退，tip 强制零 AK）</figcaption>
+</figure>
+
+## 部署核对清单与端到端验证
+
+<Workbench
+  left={
+    <SpecList
+      items={[
+        {
+          step: '01',
+          title: '授予 Runtime 执行角色权限',
+          meta: 'GetTool + GetWorkloadAccessToken',
+          body: '除常规沙箱会话与 ListSkillsBySpaceId 权限外，auto 模式需调用 agentkit:GetTool 读取沙箱网关模式，并调用 agentkit:GetWorkloadAccessToken 签发工作负载令牌。',
+        },
+        {
+          step: '02',
+          title: '核对 Runtime 出网 VPC 与独享网关私网一致',
+          meta: '避免内网端点 ConnectTimeout',
+          body: '独享网关沙箱通常返回私网端点（InternalEndpoint），且 VEADK_AIO_ENDPOINT_MODE=auto 默认优先连接私网。请确认 Runtime 实际生效的容器出网配置（EgressNetworkConfiguration）与独享网关处于同一 VPC（或网络已打通），勿仅凭入网网关显示判断。',
+        },
+        {
+          step: '03',
+          title: '触发沙箱工具并注意异步加载边界',
+          meta: 'accepted 仅代表后台拉取已启动',
+          body: 'Skill 引用既可配在控制面 Agent 的 Skills 中，也可在 /run_sse 的 harness.skills 中单轮传入。收到 VE_SKILLS_LOAD_ACCEPTED 仅表示沙箱后台下载进程已启动，超大技能包首次读取若尚未落盘，稍后重试读取即可。',
+        },
+      ]}
+    />
+  }
+  right={
+    <Tabs>
+      <TabItem value="call" label="发起验证请求 (/run_sse)" default>
+        <CodeBlock language="bash">{`# 已绑定 agentId 与独享网关 Cloud environmentId 的会话：
+curl --fail-with-body -sS -N "$RUNTIME_URL/run_sse" \\
+  -H "Authorization: Bearer $RUNTIME_TOKEN" "\${ROUTE_HEADERS[@]}" \\
+  -H 'Content-Type: application/json' \\
+  -d '{
+    "appName": "harness_agent",
+    "userId": "tutorial-user",
+    "sessionId": "<BOUND_SESSION_ID>",
+    "streaming": true,
+    "harness": {
+      "skills": "ss-example:s-report"
+    },
+    "newMessage": {
+      "role": "user",
+      "parts": [{"text": "请调用沙箱工具读取 /skills 下该技能的 SKILL.md 并按要求输出。"}]
+    }
+  }'`}</CodeBlock>
+      </TabItem>
+      <TabItem value="modes" label="三种模式速查">
+        <CodeBlock language="text">{`VE_SKILLS_AUTH_MODE=auto  # 默认：独享网关+绑定 agentId 走 TIP，失败回退 STS
+VE_SKILLS_AUTH_MODE=tip   # 严格：强制走 TIP，失败直接抛 SkillLoadError，绝不下发 STS
+VE_SKILLS_AUTH_MODE=sts   # 兼容：跳过 GetTool 与 TIP，始终使用临时 STS`}</CodeBlock>
+      </TabItem>
+    </Tabs>
+  }
+/>
+
+相关 IAM 策略完整模板见[权限配置](permissions.md)，环境变量表见[高级配置与环境变量](advanced.md)，Skill 基础登记与优先级规则见[使用 Skill 完成任务](skills.mdx)。

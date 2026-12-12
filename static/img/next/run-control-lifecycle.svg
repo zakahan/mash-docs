@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 500">
+  <title>同一条 /run_sse 流上的三种运行期控制行为对比</title>
+  <defs>
+    <marker id="arrow-teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#087f86"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#b45309"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#b91c1c"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="500" rx="10" fill="#f7fafb"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" fill="#162b3a">
+    <text x="520" y="38" text-anchor="middle" font-size="18" font-weight="700">活跃 /run_sse 会话的三条运行期控制路径</text>
+    <text x="520" y="62" text-anchor="middle" font-size="13" fill="#586772">控制命令均通过独立 POST JSON 发送，事件输出复用原 /run_sse 流</text>
+
+    <!-- Lane 1: Followup -->
+    <rect x="28" y="88" width="984" height="114" rx="8" fill="#ffffff" stroke="#d9e2e8"/>
+    <rect x="44" y="106" width="128" height="28" rx="14" fill="#e7f3f3"/>
+    <text x="108" y="125" text-anchor="middle" font-size="13" font-weight="700" fill="#087f86">POST /followup</text>
+    <text x="44" y="158" font-size="13" fill="#354350">不打断当前推理</text>
+    <text x="44" y="178" font-size="12" fill="#586772">排队上限 5 条</text>
+
+    <rect x="200" y="114" width="220" height="62" rx="6" fill="#deedf2" stroke="#8db4bd"/>
+    <text x="310" y="141" text-anchor="middle" font-size="13" font-weight="600">当前轮模型 + 工具执行</text>
+    <text x="310" y="161" text-anchor="middle" font-size="12" fill="#354350">完整跑完并正常落盘结果</text>
+
+    <path d="M420 145H486" stroke="#087f86" stroke-width="2" marker-end="url(#arrow-teal)"/>
+    <rect x="494" y="114" width="210" height="62" rx="6" fill="#e7f3f3" stroke="#087f86"/>
+    <text x="599" y="141" text-anchor="middle" font-size="13" font-weight="600" fill="#066c72">消费队列中的 followup</text>
+    <text x="599" y="161" text-anchor="middle" font-size="12" fill="#354350">按入队顺序启动下一轮</text>
+
+    <path d="M704 145H770" stroke="#087f86" stroke-width="2" marker-end="url(#arrow-teal)"/>
+    <rect x="778" y="114" width="212" height="62" rx="6" fill="#f4f7f9" stroke="#8db4bd"/>
+    <text x="884" y="141" text-anchor="middle" font-size="13" font-weight="600">同一条 SSE 持续输出</text>
+    <text x="884" y="161" text-anchor="middle" font-size="12" fill="#087f86">连接不断开 · 槽位自动释放</text>
+
+    <!-- Lane 2: Steer -->
+    <rect x="28" y="218" width="984" height="118" rx="8" fill="#ffffff" stroke="#d9e2e8"/>
+    <rect x="44" y="236" width="128" height="28" rx="14" fill="#fef3c7"/>
+    <text x="108" y="255" text-anchor="middle" font-size="13" font-weight="700" fill="#b45309">POST /steer</text>
+    <text x="44" y="288" font-size="13" fill="#354350">原地打断并改向</text>
+    <text x="44" y="308" font-size="12" fill="#586772">支持提升排队消息</text>
+
+    <rect x="200" y="244" width="190" height="64" rx="6" fill="#fef3c7" stroke="#d97706"/>
+    <text x="295" y="271" text-anchor="middle" font-size="13" font-weight="600" fill="#92400e">取消当前模型与工具</text>
+    <text x="295" y="291" text-anchor="middle" font-size="12" fill="#78350f">旧任务丧失会话写入权</text>
+
+    <path d="M390 276H438" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)"/>
+    <rect x="446" y="244" width="176" height="64" rx="6" fill="#ffffff" stroke="#d97706"/>
+    <text x="534" y="271" text-anchor="middle" font-size="13" font-weight="600">历史完整性修复</text>
+    <text x="534" y="291" text-anchor="middle" font-size="12" fill="#586772">未完成工具补 &lt;interrupt&gt;</text>
+
+    <path d="M622 276H670" stroke="#087f86" stroke-width="2" marker-end="url(#arrow-teal)"/>
+    <rect x="678" y="244" width="312" height="64" rx="6" fill="#e7f3f3" stroke="#087f86"/>
+    <text x="834" y="271" text-anchor="middle" font-size="13" font-weight="600" fill="#066c72">同一条 SSE 立即续跑新指令</text>
+    <text x="834" y="291" text-anchor="middle" font-size="12" fill="#354350">先消费此前已入队 followup，再合入 steer</text>
+
+    <!-- Lane 3: Abort -->
+    <rect x="28" y="352" width="984" height="118" rx="8" fill="#ffffff" stroke="#d9e2e8"/>
+    <rect x="44" y="370" width="128" height="28" rx="14" fill="#fee2e2"/>
+    <text x="108" y="389" text-anchor="middle" font-size="13" font-weight="700" fill="#b91c1c">POST /abort</text>
+    <text x="44" y="422" font-size="13" fill="#354350">立即终止本次运行</text>
+    <text x="44" y="442" font-size="12" fill="#586772">首次 202 · 重试 200</text>
+
+    <rect x="200" y="378" width="220" height="64" rx="6" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="310" y="405" text-anchor="middle" font-size="13" font-weight="600" fill="#991b1b">停止主循环并请求取消工具</text>
+    <text x="310" y="425" text-anchor="middle" font-size="12" fill="#7f1d1d">已落盘结果全部保留</text>
+
+    <path d="M420 410H486" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+    <rect x="494" y="378" width="210" height="64" rx="6" fill="#ffffff" stroke="#dc2626"/>
+    <text x="599" y="405" text-anchor="middle" font-size="13" font-weight="600">补齐 &lt;interrupt&gt; 响应</text>
+    <text x="599" y="425" text-anchor="middle" font-size="12" fill="#586772">迟到输出无法覆盖历史</text>
+
+    <path d="M704 410H770" stroke="#b91c1c" stroke-width="2" marker-end="url(#arrow-red)"/>
+    <rect x="778" y="378" width="212" height="64" rx="6" fill="#f4f7f9" stroke="#9eb3bd"/>
+    <text x="884" y="405" text-anchor="middle" font-size="13" font-weight="600">释放会话锁并关闭 SSE</text>
+    <text x="884" y="425" text-anchor="middle" font-size="12" fill="#586772">下一轮可正常发起新 /run_sse</text>
+  </g>
+</svg>

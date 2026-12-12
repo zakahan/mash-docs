@@ -1,0 +1,258 @@
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import {ScenarioDeck, Workbench, SpecList} from '@site/src/components/TutorialDeck';
+
+# 对话中断、改向与排队
+
+在长耗时任务中，一次 `POST /run_sse` 可能连续触发多轮模型推理与沙箱命令。Harness App 提供四个与 `/run_sse` 协同工作的运行期控制接口，支持在**不破坏会话历史闭合性**的前提下完成排队追问、中途改向与安全终止。
+
+点击下方三张卡片切换不同控制模式的请求、响应与事件流：
+
+<ScenarioDeck
+  items={[
+    {
+      id: 'followup',
+      title: '排队追问',
+      badge: 'POST /followup',
+      summary: '不打断当前推理与工具，排入会话队列（上限 5 条），当前轮结束后沿原 SSE 自动续跑。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '入队与槽位限制',
+                  meta: '最多 5 条未消费输入',
+                  body: '当前轮仍在推理或跑工具时发送 /followup。同一活跃运行最多容纳 5 条未消费消息，第 6 条返回 HTTP 429（detail: "pending_inputs_full"）。消息一旦被下一轮主模型调用消费，槽位立即释放。',
+                },
+                {
+                  step: '02',
+                  title: '幂等 requestId',
+                  meta: '首次 202 · 重试 200',
+                  body: '网络抖动时使用相同 requestId 和相同 newMessage 重试会直接返回已记录的结果，不额外占用槽位；复用同一 requestId 但修改消息正文则返回 HTTP 409（request_id_conflict）。',
+                },
+                {
+                  step: '03',
+                  title: '验收现象',
+                  meta: '原 /run_sse 不断开',
+                  body: '当前轮工具结果正常落盘并输出回复后，原 SSE 连接不关闭，紧接着推送针对 followup 指令的新一轮事件流。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="req" label="HTTP 请求" default>
+                <CodeBlock language="bash">{`curl --fail-with-body -sS -X POST "$RUNTIME_URL/followup" \\
+  -H "Authorization: Bearer $RUNTIME_TOKEN" "\${ROUTE_HEADERS[@]}" \\
+  -H 'Content-Type: application/json' \\
+  -d '{
+    "appName": "harness_agent",
+    "userId": "tutorial-user",
+    "sessionId": "<SESSION_ID>",
+    "requestId": "followup-001",
+    "newMessage": {
+      "role": "user",
+      "parts": [{"text": "分析完后把结论整理成三条 Markdown 要点。"}]
+    }
+  }'`}</CodeBlock>
+              </TabItem>
+              <TabItem value="res" label="响应与满队 429">
+                <CodeBlock language="json">{`// 202 Accepted
+{
+  "requestId": "followup-001",
+  "action": "followup",
+  "status": "accepted"
+}
+
+// 队列已满（第 6 条未消费消息）-> 429 Too Many Requests
+{
+  "detail": "pending_inputs_full"
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+    {
+      id: 'steer',
+      title: '中途改向',
+      badge: 'POST /steer',
+      tone: 'warn',
+      summary: '立即取消当前模型与工具等待，自动补齐 <interrupt> 修复历史，保持原 SSE 不断开并按新指令续跑。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '取消执行与历史修复',
+                  meta: '保持 SSE 长连接打开',
+                  body: '取消当前模型推理、工具等待与子 Agent，剥夺旧任务的会话写入权限。已完成的工具结果保留；尚未落盘的工具调用自动补写 <interrupt> 响应，随后立即在原连接上启动下一轮。',
+                },
+                {
+                  step: '02',
+                  title: '两种互斥传参方式',
+                  meta: 'newMessage 或 queuedRequestId',
+                  body: '既可以传 newMessage 发送全新改向指令，也可以传 queuedRequestId 将队列中已受理的某条 followup 直接提升为立即打断。两者不可同时提供（否则返回 422）。',
+                },
+                {
+                  step: '03',
+                  title: '队列消费顺序',
+                  meta: '先清旧队，再跑 steer',
+                  body: '下一轮主模型调用会先按入队顺序带上该 steer 之前已受理的 followup，紧接着合入本次 steer 指令；在此之后新到达的 followup 则继续留在队列中等待。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="new" label="发送新指令" default>
+                <CodeBlock language="bash">{`curl --fail-with-body -sS -X POST "$RUNTIME_URL/steer" \\
+  -H "Authorization: Bearer $RUNTIME_TOKEN" "\${ROUTE_HEADERS[@]}" \\
+  -H 'Content-Type: application/json' \\
+  -d '{
+    "appName": "harness_agent",
+    "userId": "tutorial-user",
+    "sessionId": "<SESSION_ID>",
+    "requestId": "steer-001",
+    "newMessage": {
+      "role": "user",
+      "parts": [{"text": "停止全量扫描，只统计最近 1 小时的错误分布。"}]
+    }
+  }'`}</CodeBlock>
+              </TabItem>
+              <TabItem value="promote" label="提升已排队消息">
+                <CodeBlock language="bash">{`# 将已入队的 followup-001 立即升级为 steer 打断当前轮
+curl --fail-with-body -sS -X POST "$RUNTIME_URL/steer" \\
+  -H "Authorization: Bearer $RUNTIME_TOKEN" "\${ROUTE_HEADERS[@]}" \\
+  -H 'Content-Type: application/json' \\
+  -d '{
+    "appName": "harness_agent",
+    "userId": "tutorial-user",
+    "sessionId": "<SESSION_ID>",
+    "requestId": "steer-promote-001",
+    "queuedRequestId": "followup-001"
+  }'`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+    {
+      id: 'abort',
+      title: '终止与队列查询',
+      badge: '/abort · /queue_status',
+      tone: 'neutral',
+      summary: '安全终止本轮运行并关闭 SSE，或通过 POST 查询当前活跃运行、清理阶段与队列明细。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '安全终止（POST /abort）',
+                  meta: '等待在途写入后释放会话',
+                  body: '停止主循环并请求取消工具，等待在途数据库写入落定：已有真实结果则保留，无结果则写入 <interrupt> 闭合历史，随后释放会话锁并结束本次 /run_sse 流。',
+                },
+                {
+                  step: '02',
+                  title: '判读运行结束（POST /queue_status）',
+                  meta: '仅支持 POST · 勿仅看 pendingInputs',
+                  body: 'pendingInputs 为空仅代表没有待消费的排队输入，不代表运行已停止。前端判断对话是否结束应检查 activeRun 是否为 null，并结合 lastRun 与 cleanupState 判断最终状态。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="abort" label="终止运行 (/abort)" default>
+                <CodeBlock language="bash">{`curl --fail-with-body -sS -X POST "$RUNTIME_URL/abort" \\
+  -H "Authorization: Bearer $RUNTIME_TOKEN" "\${ROUTE_HEADERS[@]}" \\
+  -H 'Content-Type: application/json' \\
+  -d '{
+    "appName": "harness_agent",
+    "userId": "tutorial-user",
+    "sessionId": "<SESSION_ID>",
+    "requestId": "abort-001"
+  }'`}</CodeBlock>
+                <CodeBlock language="text">{`# 原 /run_sse 结束前收到的中断闭合事件示意：
+data: {"content":{"role":"user","parts":[{"functionResponse":{"id":"call_1","name":"Execute","response":{"result":"<interrupt>"}}}]}}`}</CodeBlock>
+              </TabItem>
+              <TabItem value="status" label="查询状态 (/queue_status)">
+                <CodeBlock language="json">{`// POST /queue_status 响应示例
+{
+  "capabilities": {"abort": true, "steer": true, "followup": true},
+  "activeRun": null,
+  "lastRun": {
+    "state": "aborted",
+    "cleanupState": "completed",
+    "llmCalls": 1,
+    "toolStopState": "interrupted"
+  },
+  "cleanupState": "idle",
+  "requestResult": {
+    "requestId": "abort-001",
+    "action": "abort",
+    "status": "completed"
+  },
+  "pendingInputs": []
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+  ]}
+/>
+
+<details>
+<summary>调用前置约定：驼峰命名、身份校验与旧路由兼容说明</summary>
+
+- **仅接受驼峰字段**：`/abort`、`/steer`、`/followup`、`/queue_status` 的顶层请求与响应字段统一使用驼峰命名（`appName`、`userId`、`sessionId`、`requestId`、`newMessage`、`queuedRequestId`）；传入下划线字段或未声明字段返回 HTTP `422`。旧 `/run-control` 与会话路径控制路由已移除（返回 `404`）。
+- **身份一致性**：启用共享身份校验时，请求体中的 `userId` 必须与认证主体一致；密钥认证部署沿用 Runtime 层鉴权。
+- **原 `/run_sse` 协议不变**：`/run_sse` 的请求字段、SSE 帧格式与 `X-Session-Id` 请求头保持完全兼容。完整参数契约见[对话终止接口](../api/abort.md)。
+
+</details>
+
+## 三条控制路径如何作用于同一条 SSE 流
+
+<figure className="guide-figure">
+
+![活跃 /run_sse 会话的三条运行期控制路径对比：followup 排队续跑、steer 原地打断改向、abort 终止并修复历史](/img/next/run-control-lifecycle.svg)
+
+  <figcaption>三种控制操作对当前模型/工具循环、会话历史闭合与原 /run_sse 连接的不同影响</figcaption>
+</figure>
+
+为什么客户端不能直接断开 `/run_sse` 的 TCP 连接来代替 `/abort` 或 `/steer`？
+
+在工具调用链路中，模型发出 `functionCall` 事件后即写入会话历史。如果直接掐断连接而不补齐对应的 `functionResponse`，持久化会话就会残留悬空的工具调用，导致下一轮对话被模型接口拒绝。受控 Runner 在中断时会自动完成**历史完整性修复**，对尚未落盘结果的工具调用补写 `<interrupt>`，并隔离后台无法立即强杀的外部网络请求，使迟到返回无法篡改已闭合的会话历史。
+
+## 排队追问与中途改向的协同时序
+
+当客户端在一次长运行中先后发送 `/followup` 与 `/steer` 时，控制器按以下时序协调队列槽位、历史修复与同流续跑：
+
+<figure className="guide-figure">
+
+![followup 排队与 steer 中途改向的完整组件交互时序](/img/next/run-control-steer-sequence.svg)
+
+  <figcaption>RunControl 控制器协调排队槽位、取消当前任务、写入 &lt;interrupt&gt; 并沿原 SSE 连续输出新一轮事件</figcaption>
+</figure>
+
+## `/queue_status` 核心字段判读速查
+
+| 响应字段 | 作用与前端判读准则 |
+| --- | --- |
+| `capabilities` | 当前 Agent 运行时是否支持 `abort`、`steer`、`followup` 控制能力。 |
+| `activeRun` | 活跃运行摘要（含 `state`、`cleanupState`、`llmCalls`、`toolStopState`）；仅当该值为 `null` 时才表示当前没有运行中的调用。 |
+| `lastRun` | 最近一次已结束运行的摘要，用于在 `activeRun` 变为 `null` 后区分正常结束与被中止。 |
+| `cleanupState` | 会话级历史修复与清理进度。 |
+| `requestResult` | 请求体提供可选 `requestId` 时，返回对应控制指令的受理或完成结果。 |
+| `pendingInputs` | 当前排队等待下一轮主模型消费的输入列表（为空不代表当前运行已结束）。 |

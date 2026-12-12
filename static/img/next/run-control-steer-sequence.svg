@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 660">
+  <title>排队追问（followup）与中途改向（steer）交互时序</title>
+  <defs>
+    <marker id="seq-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#087f86"/>
+    </marker>
+    <marker id="seq-warn" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#b45309"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="660" rx="10" fill="#f7fafb"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" fill="#162b3a">
+    <text x="520" y="36" text-anchor="middle" font-size="18" font-weight="700">排队追问（followup）与中途改向（steer）的协同执行时序</text>
+
+    <!-- Actors -->
+    <g font-size="14" font-weight="700">
+      <rect x="40" y="58" width="170" height="50" rx="7" fill="#deedf2"/>
+      <text x="125" y="88" text-anchor="middle">调用方客户端</text>
+      <rect x="304" y="58" width="180" height="50" rx="7" fill="#deedf2"/>
+      <text x="394" y="88" text-anchor="middle">RunControl 控制器</text>
+      <rect x="578" y="58" width="180" height="50" rx="7" fill="#deedf2"/>
+      <text x="668" y="88" text-anchor="middle">受控 Runner / 工具</text>
+      <rect x="840" y="58" width="160" height="50" rx="7" fill="#deedf2"/>
+      <text x="920" y="88" text-anchor="middle">Session 历史</text>
+    </g>
+
+    <!-- Lifelines -->
+    <g stroke="#9eb3bd" stroke-dasharray="5 5">
+      <path d="M125 108V628"/>
+      <path d="M394 108V628"/>
+      <path d="M668 108V628"/>
+      <path d="M920 108V628"/>
+    </g>
+
+    <g font-size="13">
+      <!-- Step 1 -->
+      <path d="M125 144H388" stroke="#087f86" stroke-width="2" marker-end="url(#seq-arrow)"/>
+      <text x="256" y="135" text-anchor="middle">1. POST /run_sse（建立长连接）</text>
+      <path d="M394 162H662" stroke="#087f86" stroke-width="2" marker-end="url(#seq-arrow)"/>
+      <text x="528" y="153" text-anchor="middle">启动第 1 轮推理与工具调用</text>
+
+      <!-- Step 2: Followup -->
+      <path d="M125 212H388" stroke="#087f86" stroke-width="2" marker-end="url(#seq-arrow)"/>
+      <text x="256" y="203" text-anchor="middle">2. POST /followup（requestId: f-1）</text>
+      <rect x="312" y="224" width="164" height="36" rx="6" fill="#ffffff" stroke="#8db4bd"/>
+      <text x="394" y="247" text-anchor="middle" font-size="12">入队等待（占用 1/5 槽位）</text>
+      <path d="M388 274H131" stroke="#087f86" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#seq-arrow)"/>
+      <text x="256" y="292" text-anchor="middle" font-size="12" fill="#586772">202 Accepted（status: queued）</text>
+
+      <!-- Step 3: Steer -->
+      <path d="M125 338H388" stroke="#b45309" stroke-width="2" marker-end="url(#seq-warn)"/>
+      <text x="256" y="328" text-anchor="middle" fill="#92400e" font-weight="600">3. POST /steer（newMessage 或 queuedRequestId）</text>
+      <path d="M394 360H662" stroke="#b45309" stroke-width="2" marker-end="url(#seq-warn)"/>
+      <text x="528" y="351" text-anchor="middle" fill="#92400e">取消当前模型 Task 与未完成工具等待</text>
+
+      <!-- Step 4: Repair history -->
+      <path d="M394 408H914" stroke="#b45309" stroke-width="2" marker-end="url(#seq-warn)"/>
+      <text x="654" y="398" text-anchor="middle">4. 为未落盘的 functionCall 写入 &lt;interrupt&gt; 响应</text>
+      <path d="M914 434H400" stroke="#087f86" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#seq-arrow)"/>
+      <text x="654" y="452" text-anchor="middle" font-size="12" fill="#586772">历史闭合完成，封锁旧任务迟到写入</text>
+
+      <!-- Step 5: Next invocation on same SSE -->
+      <path d="M394 498H662" stroke="#087f86" stroke-width="2" marker-end="url(#seq-arrow)"/>
+      <text x="528" y="488" text-anchor="middle" font-weight="600">5. 沿原会话启动下一轮（消费已入队 f-1 + steer）</text>
+      <path d="M668 538H914" stroke="#087f86" stroke-width="2" marker-end="url(#seq-arrow)"/>
+      <text x="791" y="528" text-anchor="middle">持久化新一轮事件（释放队列槽位）</text>
+
+      <!-- Step 6: SSE continues -->
+      <path d="M662 586H131" stroke="#087f86" stroke-width="2.2" marker-end="url(#seq-arrow)"/>
+      <text x="396" y="576" text-anchor="middle" font-weight="600" fill="#066c72">6. 原 /run_sse 连接不断开，连续推送新一轮 SSE 事件流</text>
+    </g>
+  </g>
+</svg>

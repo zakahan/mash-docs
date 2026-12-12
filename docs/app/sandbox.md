@@ -118,6 +118,10 @@ Harness Chat 和 OBO 的 Chat Completions 模型调用会把工具图片转换�
 3. **把操作发到沙箱数据面。** 读取文本走 `/v1/file/read`，写入走 `/v1/file/write`。执行命令时，适配器先在工作目录创建 Bash 会话，再向 `/v1/bash/exec` 提交命令；需要等待时读取命令输出，最后取得标准输出、标准错误和退出码。文件路径相对于沙箱工作目录解析。调用方机器上的同名文件不会自动出现在该目录。
 4. **继续模型执行。** 原生 ADK 工具将结果交回 Runner。模型可继续选工具，也可生成回答。前端沿原来的 Harness App 连接消费[流式事件](features.md)，无需自行构造沙箱 HTTP 请求。
 
+## 独享网关下的无 AK Skill 加载（TIP） {#sandbox-tip-skill-loading}
+
+当会话绑定了 `agentId` 且沙箱工具使用独享网关（`GatewayMode=Exclusive`）时，Runtime 在默认 `VE_SKILLS_AUTH_MODE=auto` 下通过 `GetWorkloadAccessToken` 换取工作负载 TIP 令牌，仅向沙箱下发 `VE_SKILLS_TIP_TOKEN` 与 `VE_SKILLS_SANDBOX_ID` 来拉取 Skill，不再把临时 AK/SK 传入沙箱；当条件不满足或 TIP 不可用时，`auto` 模式回退为临时 STS 凭证（如需严格禁止回退可设为 `tip`）。完整信任边界、判定流程与日志验收见[沙箱无 AK 加载 Skill](gateway-tip.mdx)。
+
 ### 何时会重新取沙箱
 
 | 情形 | Harness App 的行为 |

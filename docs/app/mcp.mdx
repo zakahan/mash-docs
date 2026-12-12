@@ -1,0 +1,237 @@
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import {ScenarioDeck, Workbench, SpecList} from '@site/src/components/TutorialDeck';
+
+# 调用 MCP 工具
+
+本篇是[实战教学](flow.md)的 MCP 分支。MCP 将远程业务服务暴露为模型可直接调用的结构化工具；业务客户端始终只调用 Harness App 的 `POST /run_sse`，服务解析、连接握手、认证头注入与工具调用路由全部由 Runtime 在服务端完成。
+
+点击下方三张卡片切换三种不同的 MCP 接入方式：
+
+<ScenarioDeck
+  items={[
+    {
+      id: 'service-id',
+      title: '控制面服务引用',
+      badge: 'MCPServiceId',
+      summary: '在 Agent 中登记托管 MCP 服务 ID，会话按需解析网关与凭据并缓存在实例快照中；支持单轮按 ID 筛选。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '控制面解析与网关选择',
+                  meta: 'GetMCPService · Streamable HTTP',
+                  body: '创建、刷新或恢复快照时，Runtime 以部署身份调用 agentkit:GetMCPService（按 ID 去重），优先选取 Public Endpoint 并拼接服务 Path（默认 /mcp）。支持无认证或 Header ApiKey（未指定 Parameter 时自动使用 Authorization Bearer）。',
+                },
+                {
+                  step: '02',
+                  title: '单轮按 ID 切换服务子集',
+                  meta: 'harness.mcp_service_ids',
+                  body: '绑定会话可在单轮传入 mcp_service_ids 选择部分或新服务：已命中实例快照缓存的直接复用，仅对缺失 ID 发起查询；传空数组 [] 仅在本轮禁用 MCP，下一轮省略即恢复快照默认列表。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="agent" label="GetAgent 配置结构" default>
+                <CodeBlock language="json">{`{
+  "McpServers": [
+    {
+      "MCPServiceId": "m-orders",
+      "Type": "custom"
+    }
+  ]
+}`}</CodeBlock>
+              </TabItem>
+              <TabItem value="turn" label="单轮按 ID 选择">
+                <CodeBlock language="json">{`// 与 mcp_servers / mcp_toolset_id 互斥（同时传返回 422）
+{
+  "harness": {
+    "mcp_service_ids": ["m-orders"]
+  }
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+    {
+      id: 'direct-url',
+      title: '单轮直连已知地址',
+      badge: 'harness.mcp_servers',
+      summary: '已知远程 MCP 网关 URL 时，直接在单轮请求中传入协议、端点、认证密钥或自定义请求头。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '协议与认证头拼装',
+                  meta: 'streamable-http（默认）或 sse',
+                  body: 'api_key 仅填原始密钥值：默认写入 Authorization 并自动冠以 "Bearer " 前缀；使用自定义认证头（如 X-Api-Key）且需原样发送时，将 api_key_bearer 设为 false。也可通过 headers 附加其他单行 HTTP 请求头。',
+                },
+                {
+                  step: '02',
+                  title: '数组整体替换语义',
+                  meta: '仅作用于本轮请求',
+                  body: '显式传入 mcp_servers 会整体替换本轮直接服务列表（传 [] 则清空本轮列表），下一轮省略该字段即回到会话快照配置。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="bearer" label="Bearer 认证示例" default>
+                <CodeBlock language="json">{`{
+  "harness": {
+    "mcp_servers": [
+      {
+        "name": "orders-gateway",
+        "protocol": "streamable-http",
+        "endpoint": "https://orders.example.com/mcp",
+        "api_key": "<MCP_API_KEY>",
+        "api_key_header": "Authorization"
+      }
+    ]
+  }
+}`}</CodeBlock>
+              </TabItem>
+              <TabItem value="custom-hdr" label="自定义 Header 示例">
+                <CodeBlock language="json">{`{
+  "harness": {
+    "mcp_servers": [
+      {
+        "protocol": "streamable-http",
+        "endpoint": "https://orders.example.com/mcp",
+        "api_key_header": "X-Api-Key",
+        "api_key": "<MCP_API_KEY>",
+        "api_key_bearer": false,
+        "headers": {
+          "X-Tenant": "retail"
+        }
+      }
+    ]
+  }
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+    {
+      id: 'toolset-id',
+      title: '托管 MCP 工具集',
+      badge: 'mcp_toolset_id',
+      tone: 'neutral',
+      summary: '按工具集 ID 引用 AgentKit 托管 ToolSet，由 Runtime 调用 GetMCPToolset 动态解析连接配置。',
+      content: (
+        <Workbench
+          left={
+            <SpecList
+              items={[
+                {
+                  step: '01',
+                  title: '两层权限分离',
+                  meta: 'agentkit:GetMCPToolset + 目标网关认证',
+                  body: 'Runtime 先使用部署执行角色的 IAM 身份调用 GetMCPToolset 取得网关地址与入站认证策略，再按解析出的配置连接 MCP 服务。控制面读取权限与目标业务鉴权各自独立校验。',
+                },
+              ]}
+            />
+          }
+          right={
+            <Tabs>
+              <TabItem value="toolset" label="单轮指定 ToolSet" default>
+                <CodeBlock language="json">{`{
+  "harness": {
+    "mcp_toolset_id": "mt-example"
+  }
+}`}</CodeBlock>
+              </TabItem>
+            </Tabs>
+          }
+        />
+      ),
+    },
+  ]}
+/>
+
+## 执行与连接生命周期
+
+<figure className="guide-figure">
+
+![Harness App 解析与调用远程 MCP 服务的五阶段生命周期：解析缓存、工具发现、产出 functionCall、远端执行回传、汇总回复与释放连接](/img/next/mcp-call-lifecycle.svg)
+
+  <figcaption>单轮对话中的 MCP 五阶段生命周期：服务网关配置可跨轮缓存在快照中，网络连接在单轮结束时及时清理</figcaption>
+</figure>
+
+注意：**创建或刷新会话成功，仅证明控制面 `GetMCPService` 配置解析通过**，此时尚未向远程 MCP 服务发起真实数据面握手。工具发现与业务连通性必须在进入 `/run_sse` 执行阶段验收。
+
+## 刷新快照并验收工具调用闭环
+
+向已有 Agent 添加 `MCPServiceId` 后，通过 `refreshSnapshot: true` 更新会话快照，并发送一条只有调用远程服务才能回答的实时查询：
+
+<Workbench
+  left={
+    <SpecList
+      items={[
+        {
+          step: '01',
+          title: '核对 functionCall 参数生成',
+          meta: '证明工具发现成功',
+          body: 'SSE 流中应先出现目标工具名（如 query_orders）与符合 Schema 的参数。若模型未产生任何工具事件便直接作答，通常是工具描述不匹配或提示词未明确要求查询。',
+        },
+        {
+          step: '02',
+          title: '核对同 ID 的 functionResponse 与最终文本',
+          meta: '三处数据一致才算闭环',
+          body: '检查相同调用 ID（call_1）的 functionResponse 是否返回真实业务字段（如 count: 128），并确认最终回复引用的数字与工具返回严格一致。',
+        },
+      ]}
+    />
+  }
+  right={
+    <Tabs>
+      <TabItem value="run" label="刷新并提问 (/run_sse)" default>
+        <CodeBlock language="bash">{`jq '.refreshSnapshot = true | .newMessage.parts = [{text:"请调用订单查询工具，查询昨天的订单数量。返回实际查询日期和工具提供的数量；查询失败时报告失败原因。"}]' \\
+  message.json > mcp-message.json
+curl --fail-with-body -sS -N \\
+  -H "Authorization: Bearer $RUNTIME_TOKEN" "\${ROUTE_HEADERS[@]}" \\
+  -H 'Content-Type: application/json' \\
+  --data-binary @mcp-message.json "$RUNTIME_URL/run_sse"`}</CodeBlock>
+      </TabItem>
+      <TabItem value="sse" label="关键 SSE 事件流">
+        <CodeBlock language="text">{`data: {"partial":false,"content":{"role":"model","parts":[{"functionCall":{"id":"call_1","name":"query_orders","args":{"date":"<YESTERDAY>"}}}]}}
+
+data: {"content":{"role":"user","parts":[{"functionResponse":{"id":"call_1","name":"query_orders","response":{"date":"<YESTERDAY>","count":128}}}]}}
+
+data: {"partial":false,"finishReason":"STOP","content":{"role":"model","parts":[{"text":"<YESTERDAY> 共有 128 笔订单。"}]}}`}</CodeBlock>
+      </TabItem>
+    </Tabs>
+  }
+/>
+
+## 常见连接与调用错误定位
+
+<details open>
+<summary>建连前 HTTP 错误与进入 SSE 后的数据面异常排查表</summary>
+
+| 观测现象 | 排查方向 |
+| --- | --- |
+| 建连前返回 `422` | 检查 `mcp_service_ids` 格式、未绑定会话误用服务引用，或同时传入了互斥的 `mcp_service_ids` 与 `mcp_servers` / `mcp_toolset_id`。 |
+| 建连前返回 `403` / `404` / `429` | 控制面 `GetMCPService` 权限不足、服务 ID 不存在或触发控制面限流（可根据错误 `detail` 中的 `request_id` 排查）。 |
+| 建连前返回 `502` | 目标 MCP 服务状态非 `Ready`、缺少可用网络端点，或入站认证类型不受支持。 |
+| 进入 SSE 后连接失败 | 检查 Runtime 出网网络是否可达目标 MCP 地址，以及 `protocol`（`streamable-http` vs `sse`）是否与服务端匹配。 |
+| 目标服务返回 `401` / `403` | 核对 `api_key` 有效性，以及是否在 `api_key` 中重复手写了 `Bearer ` 前缀（默认 `api_key_bearer: true` 会自动补齐）。 |
+| `GetMCPToolset` 失败 | 检查 Runtime 执行角色是否具备 `agentkit:GetMCPToolset` 权限，以及 `AGENTKIT_TOOL_REGION` / `REGION` 是否与资源同地域。 |
+
+</details>
+
+完整的 `McpServerConfig` JSON Schema 与字段约束见[对话调用接口](../api/chat.md#harness-overrides)。

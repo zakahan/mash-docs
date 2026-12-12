@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 460">
+  <title>沙箱加载 Skill 的两种凭证边界对比：传统临时 STS 与独享网关 TIP</title>
+  <defs>
+    <marker id="tip-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#087f86"/>
+    </marker>
+    <marker id="sts-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="460" rx="10" fill="#f7fafb"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" fill="#162b3a">
+    <text x="520" y="36" text-anchor="middle" font-size="18" font-weight="700">沙箱加载 Skill 的凭证边界对比：STS 临时密钥 vs TIP 工作负载令牌</text>
+
+    <!-- Left Panel: STS -->
+    <rect x="28" y="62" width="478" height="372" rx="9" fill="#ffffff" stroke="#d9e2e8"/>
+    <rect x="48" y="82" width="150" height="28" rx="14" fill="#edf1f4"/>
+    <text x="123" y="101" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">传统路径：临时 STS</text>
+    <text x="48" y="132" font-size="12" fill="#586772">共享网关、未绑定 agentId 或显式 VE_SKILLS_AUTH_MODE=sts</text>
+
+    <rect x="52" y="156" width="180" height="72" rx="7" fill="#f4f7f9" stroke="#cbd5e1"/>
+    <text x="142" y="185" text-anchor="middle" font-size="13" font-weight="700">Harness Runtime</text>
+    <text x="142" y="206" text-anchor="middle" font-size="12" fill="#586772">读取部署 IAM 临时凭证</text>
+
+    <path d="M232 192H296" stroke="#64748b" stroke-width="2" marker-end="url(#sts-arrow)"/>
+    <text x="264" y="181" text-anchor="middle" font-size="11" fill="#475569">/v1/bash/exec</text>
+
+    <rect x="304" y="150" width="180" height="176" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-dasharray="5 3"/>
+    <text x="394" y="176" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">AIO 沙箱容器边界</text>
+    <rect x="320" y="192" width="148" height="76" rx="5" fill="#ffffff" stroke="#fcd34d"/>
+    <text x="394" y="213" text-anchor="middle" font-size="11" font-weight="600" fill="#92400e">进程环境变量含：</text>
+    <text x="394" y="232" text-anchor="middle" font-size="11" fill="#78350f">ACCESS_KEY / SECRET_KEY</text>
+    <text x="394" y="250" text-anchor="middle" font-size="11" fill="#78350f">SESSION_TOKEN</text>
+    <text x="394" y="294" text-anchor="middle" font-size="12" fill="#475569">ve-load-skills 拉取到 /skills</text>
+
+    <rect x="52" y="346" width="432" height="68" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="68" y="370" font-size="12" font-weight="600" fill="#334155">安全边界说明：</text>
+    <text x="68" y="392" font-size="12" fill="#586772">沙箱加载进程在启动窗口内持有 Runtime 角色级临时 AK/SK，不绑定具体 AgentId。</text>
+
+    <!-- Right Panel: TIP -->
+    <rect x="534" y="62" width="478" height="372" rx="9" fill="#ffffff" stroke="#087f86" stroke-width="1.5"/>
+    <rect x="554" y="82" width="176" height="28" rx="14" fill="#e7f3f3"/>
+    <text x="642" y="101" text-anchor="middle" font-size="13" font-weight="700" fill="#087f86">独享网关路径：无 AK TIP</text>
+    <text x="554" y="132" font-size="12" fill="#586772">绑定 agentId + GatewayMode=Exclusive（或 VE_SKILLS_AUTH_MODE=tip）</text>
+
+    <rect x="558" y="152" width="184" height="58" rx="7" fill="#deedf2" stroke="#8db4bd"/>
+    <text x="650" y="177" text-anchor="middle" font-size="13" font-weight="700">AgentKit 控制面</text>
+    <text x="650" y="196" text-anchor="middle" font-size="11" fill="#354350">GetWorkloadAccessToken</text>
+
+    <path d="M650 248V216" stroke="#087f86" stroke-width="2" marker-end="url(#tip-arrow)"/>
+    <text x="698" y="234" font-size="11" fill="#087f86">换取短期 TIP</text>
+
+    <rect x="558" y="252" width="184" height="68" rx="7" fill="#e7f3f3" stroke="#087f86"/>
+    <text x="650" y="280" text-anchor="middle" font-size="13" font-weight="700" fill="#066c72">Harness Runtime</text>
+    <text x="650" y="300" text-anchor="middle" font-size="11" fill="#354350">IAM 临时 AK/SK 留在 Runtime</text>
+
+    <path d="M742 286H802" stroke="#087f86" stroke-width="2" marker-end="url(#tip-arrow)"/>
+    <text x="772" y="275" text-anchor="middle" font-size="11" fill="#087f86">仅传令牌</text>
+
+    <rect x="810" y="150" width="180" height="176" rx="7" fill="#f0fdf9" stroke="#087f86"/>
+    <text x="900" y="176" text-anchor="middle" font-size="13" font-weight="700" fill="#066c72">AIO 沙箱容器边界</text>
+    <rect x="824" y="192" width="152" height="76" rx="5" fill="#ffffff" stroke="#8db4bd"/>
+    <text x="900" y="213" text-anchor="middle" font-size="11" font-weight="600" fill="#066c72">仅含工作负载上下文：</text>
+    <text x="900" y="232" text-anchor="middle" font-size="11" fill="#162b3a">VE_SKILLS_TIP_TOKEN</text>
+    <text x="900" y="250" text-anchor="middle" font-size="11" fill="#162b3a">VE_SKILLS_SANDBOX_ID</text>
+    <text x="900" y="294" text-anchor="middle" font-size="12" fill="#066c72" font-weight="600">全程零云账号 AK / SK</text>
+
+    <rect x="558" y="346" width="432" height="68" rx="6" fill="#e7f3f3" stroke="#8db4bd"/>
+    <text x="574" y="370" font-size="12" font-weight="600" fill="#066c72">安全边界说明：</text>
+    <text x="574" y="392" font-size="12" fill="#354350">令牌绑定具体 AgentId（默认有效期 1200s）；注意 auto 模式下失败仍会回退 STS。</text>
+  </g>
+</svg>

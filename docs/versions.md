@@ -1,28 +1,39 @@
 # 版本说明
 
-| 文档入口 | 对应实现 | 适用范围 |
-|---|---|---|
-| latest（v0.7） | 当前实现（`3c9dd9e2`） | 新增 Harness App 对话终止、消息队列状态查询、中途调整指令与排队追加消息；控制接口使用驼峰字段，队列查询入口为 `POST /queue_status`。 |
-| v0.6（0.6.0） | `0.6.0` | **破坏性变更**：控制面调用从 `GetHarness` 切换为 `GetAgent`（`AgentID` / `AgentVersion`）；Harness App 会话绑定与版本字段全面替换为 `agentId` / `agent_id` 与 `agentVersion` / `agent_version`，不再接受旧 `harnessId` / `harnessVersion` 字段。 |
-| v0.5（0.5.1） | `005029b1` | 按会话解析 MCP 服务，支持单轮选择服务、设置推理强度和选择沙箱工具。 |
-| v0.4（0.4.0） | `release/v0.4` | 会话输入文件异步准备；会话沙箱文件上传、列出、下载；ReadFile 图片视觉输入；重启后重新附着仍有效的沙箱。 |
-| v0.3（0.3.1） | `0.3.1` | Cloud 会话绑定与显式刷新。自定义 Skill 使用空间中加载时可见的最新版本。 |
-| v0.2（0.2.0） | `v0.2.0` | 请求级 Harness 配置与会话技能包。 |
+| 版本 | 适用范围 |
+|---|---|
+| `v0.8`（latest） | 支持独享网关下以工作负载 TIP 令牌无 AK 加载沙箱 Skill（`VE_SKILLS_AUTH_MODE`）；新增沙箱数据面端点模式配置；控制面地域支持 `AGENTKIT_TOOL_REGION` 回退读取 `REGION`（火山引擎与 BytePlus 均生效）。 |
+| `v0.7` | 新增对话运行控制（`/abort`、`/queue_status`、`/steer`、`/followup`）；支持 `agentVersion: 0` 草稿与 `GetAgent.Payload` 配置覆盖；扩展 `harness.mcp_servers[]` 与 `model_api_key_name`。 |
+| `v0.6` | **破坏性变更**：控制面调用从 `GetHarness` 切换为 `GetAgent`（`AgentID` / `AgentVersion`）；Harness App 会话绑定与版本字段全面替换为 `agentId` / `agent_id` 与 `agentVersion` / `agent_version`，不再接受旧 `harnessId` / `harnessVersion` 字段。 |
+| `v0.5` | 按会话解析 MCP 服务，支持单轮选择服务、设置推理强度和选择沙箱工具。 |
+| `v0.4` | 会话输入文件异步准备；会话沙箱文件上传、列出、下载；ReadFile 图片视觉输入；重启后重新附着仍有效的沙箱。 |
+| `v0.3` | Cloud 会话绑定与显式刷新。自定义 Skill 使用空间中加载时可见的最新版本。 |
+| `v0.2` | 请求级 Harness 配置与会话技能包。 |
 
 控制面字段 `AgentVersion` 是 Agent 配置资源的修订号。镜像版本由部署选择。参见[创建 Agent 到对话](app/flow.md)。
 
-## v0.7 变更（当前实现） {#07-changes}
+## v0.8 变更 {#08-changes}
 
-`latest（v0.7）` 跟踪当前源码，运行控制接口按 `3c9dd9e2` 维护。已核对的 `v0.7.5` tag 尚不包含这些接口；使用时需确认部署镜像包含相应实现。本站保留 v0.6 及更早版本的快照，latest 入口不表示已经发布新的 `0.7.0` 快照。
+- **独享网关无 AK 加载沙箱 Skill（TIP 模式）**：独享网关（`GatewayMode=Exclusive`）下绑定 `agentId` 时，Runtime 默认通过工作负载 TIP 令牌向沙箱下发 Skill 拉取凭证，无需将临时 AK/SK 传入沙箱（由 `VE_SKILLS_AUTH_MODE` 控制，默认 `auto` 在条件不满足时回退 STS；设为 `tip` 可强制禁止回退）。见[沙箱无 AK 加载 Skill](app/gateway-tip.mdx)与[高级配置与环境变量](app/advanced.md)。
+- **控制面地域回退与沙箱端点模式**：`GetAgent`、`GetEnvironment`、`GetMCPService`、`ListSkillsBySpaceId` 等控制面请求依次读取 `AGENTKIT_TOOL_REGION`、`REGION` 与云环境默认地域（火山引擎为 `cn-beijing`，BytePlus 为 `ap-southeast-1`）；新增 `VEADK_AIO_ENDPOINT_MODE`（`auto`/`public`）控制沙箱数据面端点选择。见[高级配置与环境变量](app/advanced.md)。
+
+## v0.7 变更 {#07-changes}
+
+### 对话运行控制
 
 | 变更范围 | 原接口或字段 | 当前接口或字段 | 说明 |
 |---|---|---|---|
 | 对话控制 | 无 | `POST /abort`、`POST /steer`、`POST /followup` | 分别终止执行、中途调整指令和排队追加消息；控制对象是正在通过 `/run_sse` 执行的会话。 |
-| 消息队列查询 | `POST /run-control` · `GetRunControl` | `POST /queue_status` · `GetQueueStatus` | 主要查询待处理消息和指定命令的处理状态，同时返回执行及清理状态；旧路径已移除，调用返回 404。 |
+| 消息队列查询 | `POST /run-control` · `GetRunControl` | `POST /queue_status` · `GetQueueStatus` | 查询待处理消息和指定命令的处理状态，同时返回执行及清理状态；旧路径已移除，调用返回 404。 |
 | 控制请求标识 | `request_id`、`queued_request_id` | `requestId`、`queuedRequestId` | 四个控制接口的顶层请求字段只接受驼峰名称，包括 `appName`、`userId`、`sessionId` 和 `newMessage`；下划线名称及额外字段返回 422。 |
 | 控制响应 | `request_id`、`active_run`、`last_run`、`cleanup_state`、`request_result`、`pending_inputs` | `requestId`、`activeRun`、`lastRun`、`cleanupState`、`requestResult`、`pendingInputs` | 运行摘要中的 `llm_calls`、`tool_stop_state` 同步改为 `llmCalls`、`toolStopState`。 |
 
 原 `/run_sse` 请求与 SSE 事件格式、请求头及错误码保持原协议。队列为空只表示没有待处理消息，执行是否结束应读取 `activeRun` 和 `lastRun`。完整请求、响应及使用限制见[对话终止接口](api/abort.md)。
+
+### Agent 草稿与覆盖字段扩展
+
+- **Agent 草稿与 `GetAgent.Payload` 覆盖**：创建绑定会话支持 `agentVersion: 0` 选择已保存草稿；支持通过 `GetAgent.Payload` 覆盖 `model`、`systemPrompt`、`skills`、`mcpServers`、`tools` 与 `webSearch`，非法或不支持的字段按容错规则回退。见[Agent 配置与版本管理](app/snapshots.md)。
+- **`/run_sse` 覆盖字段扩展**：`harness.mcp_servers[]` 新增可选字段 `name`、`headers`；`harness` 新增可选字段 `model_api_key_name`。见[对话调用接口](api/chat.md#harness-overrides)。
 
 ## 0.6.0 变更（破坏性变更） {#060-changes}
 
@@ -42,7 +53,7 @@
 
 ## 0.5.1 变更
 
-绑定会话按 MCPServiceId 解析并缓存服务；/run_sse 支持本轮选择服务。 [MCP 使用方式](app/mcp.md)
+绑定会话按 MCPServiceId 解析并缓存服务；/run_sse 支持本轮选择服务。 [MCP 使用方式](app/mcp.mdx)
 
 ADK 对话支持推理强度 model_effort，按工具配置启用沙箱 grep、glob 等工具。 [请求字段和示例](api/chat.md#post-runagentsse)
 

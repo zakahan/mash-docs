@@ -94,7 +94,9 @@ Session state 保存“配置来自哪里”，实例快照保存“当前执行
 
 前面的使用方式只需要关心“普通请求复用、需要更新时刷新、临时变化时覆盖”。在实例重启和多副本场景中，还需要一个持久化标识，保证服务知道应该重建哪一份 Agent 配置，这就是 `state.agentVersion` 的作用。
 
-创建绑定 Session 时可以提供正整数 `agentVersion`，明确选择一个 Agent 历史版本。省略该字段时，服务读取创建时的最新 Agent，并把 `GetAgent` 实际返回的版本写入 Session state。省略只代表“创建时选择最新”，不代表后续持续跟随最新。
+创建绑定 Session 时可以提供非负整数 `agentVersion`：正整数表示选择指定的 Agent 正式版本，`0` 表示选择当前已保存的草稿（无草稿时返回 404）。省略该字段时，服务读取创建时的最新正式版本，并把 `GetAgent` 实际返回的版本写入 Session state。省略只代表“创建时选择最新”，不代表后续持续跟随最新。
+
+如果控制面 `GetAgent` 返回了 `Payload`（v1 结构），快照解析会优先应用其中合法的 `model`（支持字符串或对象）、`systemPrompt`、`skills`（外部技能包）、`mcpServers`、`tools` 与 `webSearch` 字段；不合法或不支持的字段按容错规则回退到顶层 Agent 字段。
 
 下面以 Session 创建时使用 v1、之后 Agent 更新到 v2 为例：
 

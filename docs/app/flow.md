@@ -2,7 +2,7 @@
 
 本教程带你完成一次可验证的 Harness App 接入：在控制面创建 Agent，在 Runtime 创建绑定会话，通过 `/run_sse` 获得模型回复，再用同一个会话继续追问、读取历史和刷新配置。沙箱、Skill 和 MCP 都是在这条主链路上增加能力，不是另外三套接入方式。
 
-本文适用于 **v0.7 latest 的 ADK、服务认证部署**。请求推荐使用本页列出的驼峰字段；兼容的下划线名称见[会话管理接口](../api/app.md)。
+本文适用于 **v0.8 latest 的 ADK、服务认证部署**。请求推荐使用本页列出的驼峰字段；兼容的下划线名称见[会话管理接口](../api/app.md)。
 
 ## 先看完整链路
 
@@ -24,8 +24,8 @@
 | --- | --- | --- |
 | [理解 Agent 配置与版本管理](snapshots.md) | 区分持久化绑定、实例快照和单轮 `harness` 覆盖 | 能说明普通调用、主动刷新和实例恢复分别从哪里取得配置 |
 | [在沙箱中执行任务](sandbox.md) | 让模型使用 Environment 提供的 AIO 工具 | SSE 中出现 `functionCall`、成功的 `functionResponse`，文件或命令结果正确 |
-| [使用 Skill 完成任务](skills.md) | 在 Agent 中登记 Skill 并刷新快照 | Skill 被加载，最终结果满足技能中可区分的约束 |
-| [调用 MCP 工具](mcp.md) | 在 Agent 中登记远程 MCP 服务并刷新快照 | 发现目标工具，调用参数和工具结果可在 SSE 中核对 |
+| [使用 Skill 完成任务](skills.mdx) | 在 Agent 中登记 Skill 并刷新快照 | Skill 被加载，最终结果满足技能中可区分的约束 |
+| [调用 MCP 工具](mcp.mdx) | 在 Agent 中登记远程 MCP 服务并刷新快照 | 发现目标工具，调用参数和工具结果可在 SSE 中核对 |
 
 操作分支按“请求、关键响应、验收”组织；配置快照篇集中解释对象关系、生命周期和实例恢复。响应示例只保留判断成功所需的字段；完整契约以 [会话管理接口](../api/app.md)、[对话调用接口](../api/chat.md)和 [Agent 控制面 API](../api/harness.md) 为准。
 
@@ -314,4 +314,4 @@ data: {"partial":false,"finishReason":"STOP","content":{"role":"model","parts":[
 
 普通运行请求没有自动去重保证，网络中断后直接重发可能产生额外一轮执行。Session 资源见[会话管理接口](../api/app.md)，运行响应和错误契约见[对话调用接口](../api/chat.md)。
 
-基础闭环完成后，不需要重新接入 Harness App。继续沿用本教程的变量和会话，进入[沙箱](sandbox.md)、[Skill](skills.md)或[MCP](mcp.md)分支，只修改能力配置和验证任务。应用仍只调用 Runtime HTTP 入口；Harness App 处理会话和快照，创建本轮 Agent，再交给进程内的 VeADK Runner 执行模型和工具。修改服务端实现时，从[开发入口](develop.md)定位对应代码。
+基础闭环完成后，不需要重新接入 Harness App。继续沿用本教程的变量和会话，进入[沙箱](sandbox.md)、[Skill](skills.mdx)或[MCP](mcp.mdx)分支，只修改能力配置和验证任务。应用仍只调用 Runtime HTTP 入口；Harness App 处理会话和快照，创建本轮 Agent，再交给进程内的 VeADK Runner 执行模型和工具。修改服务端实现时，从[开发入口](develop.md)定位对应代码。

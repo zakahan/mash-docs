@@ -121,8 +121,8 @@ data: {"partial":false,"content":{"parts":[{"text":"甲乙"}]}}
 |---|---|
 | 省略 `refreshSnapshot` 或传 `false` | 使用 Session 固定版本对应的快照。实例内没有匹配缓存时，按 `state.agentVersion` 自动调用 `GetAgent` 查询历史版本并重建，然后执行本轮；不会升级到最新版本。 |
 | 传 `refreshSnapshot: true` | 用已保存的绑定 ID 调用 `GetAgent` 查询最新 Agent 配置（绑定了环境时同时查询 `GetEnvironment`），校验成功后先持久化实际 `agentVersion`，再替换快照并执行消息。任一步失败都保留原版本和原快照，本轮在建连前结束。未绑定会话请求刷新返回 409。 |
-| 显式提供 `agentVersion` | 仅用于断言版本（兼容输入 `agent_version`），必须是正整数并与 Session 固定的 `agentVersion` 相同。不能切换版本，也不能与 `refreshSnapshot: true` 同时提供；冲突返回 422。 |
-| 提供 `harness` | 在本轮使用的快照上应用显式字段，省略的字段继承快照。sandbox、knowledgebase 对象按子字段合并，数组整体替换。若同时刷新，先取新快照。请求覆盖只对本轮有效。 |
+| 显式提供 `agentVersion` | 仅用于断言版本（兼容输入 `agent_version`），必须是非负整数（`0` 表示草稿，正整数表示正式版本）并与 Session 固定的 `agentVersion` 相同。不能切换版本，也不能与 `refreshSnapshot: true` 同时提供；冲突返回 422。 |
+| 提供 `harness` | 在本轮使用的快照上应用显式字段，省略的字段继承快照。sandbox、knowledgebase 对象按子字段合并，数组整体替换。若同时刷新，先取新快照。请求覆盖只对本轮有效。内部字段 `_credential_injection` 由 `GetAgent` 管理，不允许在请求体传入（返回 422）。 |
 | 覆盖模型地址且快照含密钥 | 若 `harness.model_api_base` 与快照不同，必须显式提供本轮凭证，优先使用 `X-Model-API-Key`。即使快照已有密钥，省略本轮凭证也会在建连前返回 422。 |
 
 在 ADK 直接调用模型的链路上，`model_provider` 为 `openai` 或 `openai-responses` 时使用 Ark Responses，`openai-completions` 使用 Chat Completions。请求级 `harness.model_provider` 优先于快照的 `Model.Provider`。
@@ -254,6 +254,18 @@ RunAgentSSE 的 `harness` 使用此配置模型。A2A 不接受 `params.metadata
       "additionalProperties": false,
       "description": "Direct MCP connection settings or a gateway resolved from GetMCPToolset.",
       "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
         "protocol": {
           "default": "streamable-http",
           "enum": [
@@ -266,6 +278,14 @@ RunAgentSSE 的 `harness` 使用此配置模型。A2A 不接受 `params.metadata
         "endpoint": {
           "title": "Endpoint",
           "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Headers",
+          "type": "object"
         },
         "api_key": {
           "anyOf": [
@@ -379,6 +399,11 @@ RunAgentSSE 的 `harness` 使用此配置模型。A2A 不接受 `params.metadata
       "title": "Model Api Key",
       "type": "string",
       "writeOnly": true
+    },
+    "model_api_key_name": {
+      "default": "",
+      "title": "Model Api Key Name",
+      "type": "string"
     },
     "tools": {
       "anyOf": [

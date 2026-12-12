@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 430">
+  <title>VE_SKILLS_AUTH_MODE 鉴权路由与回退判定流程</title>
+  <defs>
+    <marker id="flow-teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#087f86"/>
+    </marker>
+    <marker id="flow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#b45309"/>
+    </marker>
+    <marker id="flow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8" fill="#b91c1c"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="430" rx="10" fill="#f7fafb"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" fill="#162b3a" font-size="13">
+    <text x="520" y="36" text-anchor="middle" font-size="18" font-weight="700">沙箱 Skill 加载鉴权判定与回退路径（VE_SKILLS_AUTH_MODE）</text>
+
+    <!-- Start -->
+    <rect x="36" y="176" width="164" height="64" rx="8" fill="#deedf2" stroke="#8db4bd"/>
+    <text x="118" y="204" text-anchor="middle" font-weight="700">首次沙箱工具调用</text>
+    <text x="118" y="224" text-anchor="middle" font-size="12" fill="#354350">且 skill_refs 非空</text>
+
+    <path d="M200 208H254" stroke="#087f86" stroke-width="2" marker-end="url(#flow-teal)"/>
+
+    <!-- Mode router -->
+    <rect x="262" y="168" width="176" height="80" rx="8" fill="#ffffff" stroke="#087f86" stroke-width="1.5"/>
+    <text x="350" y="198" text-anchor="middle" font-weight="700">读取鉴权模式</text>
+    <text x="350" y="218" text-anchor="middle" font-size="12" fill="#087f86">VE_SKILLS_AUTH_MODE</text>
+    <text x="350" y="236" text-anchor="middle" font-size="11" fill="#586772">默认 auto</text>
+
+    <!-- Branch Top: tip -->
+    <path d="M350 168V98H486" stroke="#087f86" stroke-width="2" fill="none" marker-end="url(#flow-teal)"/>
+    <text x="410" y="88" text-anchor="middle" font-weight="700" fill="#087f86">mode = tip（严格零 AK）</text>
+
+    <rect x="494" y="66" width="244" height="66" rx="7" fill="#e7f3f3" stroke="#087f86"/>
+    <text x="616" y="94" text-anchor="middle" font-weight="600">要求会话绑定 agentId 并换取 TIP</text>
+    <text x="616" y="114" text-anchor="middle" font-size="12" fill="#066c72">禁止回退 STS（失败直接报错）</text>
+
+    <path d="M738 86H812" stroke="#087f86" stroke-width="2" marker-end="url(#flow-teal)"/>
+    <path d="M738 114H812" stroke="#b91c1c" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#flow-red)"/>
+
+    <rect x="820" y="56" width="184" height="44" rx="6" fill="#e7f3f3" stroke="#087f86"/>
+    <text x="912" y="83" text-anchor="middle" font-weight="700" fill="#066c72">effective_auth = tip</text>
+
+    <rect x="820" y="106" width="184" height="40" rx="6" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="912" y="131" text-anchor="middle" font-size="12" font-weight="600" fill="#991b1b">失败：抛 SkillLoadError</text>
+
+    <!-- Branch Middle: auto -->
+    <path d="M438 208H486" stroke="#087f86" stroke-width="2" marker-end="url(#flow-teal)"/>
+    <text x="462" y="198" text-anchor="middle" font-weight="700" fill="#087f86">auto</text>
+
+    <rect x="494" y="170" width="244" height="76" rx="7" fill="#ffffff" stroke="#8db4bd"/>
+    <text x="616" y="196" text-anchor="middle" font-weight="600">检查 agentId + GetTool</text>
+    <text x="616" y="216" text-anchor="middle" font-size="12" fill="#354350">GatewayMode == Exclusive</text>
+    <text x="616" y="234" text-anchor="middle" font-size="11" fill="#586772">且 GetWorkloadAccessToken 成功？</text>
+
+    <path d="M738 192H854V106" stroke="#087f86" stroke-width="2" fill="none" marker-end="url(#flow-teal)"/>
+    <text x="786" y="184" text-anchor="middle" font-size="12" fill="#087f86" font-weight="600">全部满足</text>
+
+    <path d="M738 226H812" stroke="#b45309" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#flow-amber)"/>
+    <text x="775" y="245" text-anchor="middle" font-size="11" fill="#b45309">任一不满足 / 异常</text>
+
+    <rect x="820" y="204" width="184" height="60" rx="6" fill="#fef3c7" stroke="#d97706"/>
+    <text x="912" y="229" text-anchor="middle" font-weight="700" fill="#92400e">自动回退临时 STS</text>
+    <text x="912" y="249" text-anchor="middle" font-size="11" fill="#78350f">effective_auth = sts</text>
+
+    <!-- Branch Bottom: sts -->
+    <path d="M350 248V336H486" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#flow-amber)"/>
+    <text x="410" y="326" text-anchor="middle" font-weight="700" fill="#475569">mode = sts</text>
+
+    <rect x="494" y="306" width="244" height="58" rx="7" fill="#f4f7f9" stroke="#cbd5e1"/>
+    <text x="616" y="332" text-anchor="middle" font-weight="600">跳过 GatewayMode 与 TIP 查询</text>
+    <text x="616" y="351" text-anchor="middle" font-size="12" fill="#586772">直接使用 Runtime 临时 STS</text>
+
+    <path d="M738 335H912V270" stroke="#b45309" stroke-width="2" fill="none" marker-end="url(#flow-amber)"/>
+  </g>
+</svg>

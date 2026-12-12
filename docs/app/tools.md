@@ -20,7 +20,7 @@
 {"Skills":[{"Type":"external_skill_package","Source":"public_url","Url":"https://skills.example.com/report.zip"}]}
 ```
 
-公开包由 App 在本轮装配时下载。对于 `Type: "custom"`，App 将完整的 `SkillId` 转为沙箱引用（例如 `ss-demo:s-report`），使用空间中加载时可见的最新版本。配置中的 `Version` 不固定运行版本。详见[使用 Skill 完成任务](skills.md)。
+公开包由 App 在本轮装配时下载。对于 `Type: "custom"`，App 将完整的 `SkillId` 转为沙箱引用（例如 `ss-demo:s-report`），使用空间中加载时可见的最新版本。配置中的 `Version` 不固定运行版本。详见[使用 Skill 完成任务](skills.mdx)。
 
 ## 选择工具
 
